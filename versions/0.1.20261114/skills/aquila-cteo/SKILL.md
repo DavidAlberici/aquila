@@ -28,9 +28,16 @@ description: >-
 4. **Checkout Feature Branch in `<repo-cteo>`:**
    - Fresh: `git -C <repo-cteo> checkout -B feat/aquila-<id> dev`
    - Resume: `git -C <repo-cteo> checkout <Resume-Branch>; git -C <repo-cteo> merge dev --no-edit`
-5. **Sequential Subagent Execution & Glue in `<repo-cteo>`:**
-   - Run `library-agent`s then `slice-agent`s sequentially bottom-up on `<repo-cteo>` (7-step atomic commits: policy check -> temporal SQL -> code + headers + `index.ts` -> unit tests -> slice DB tests mocking external side-effects -> promote `-plan.md` to `.md` -> rollback temporal SQL & run official migration + ORM pull + re-test).
-   - If any subagent halts with `AWAITING_HUMAN_APPROVAL` or `BLOCKED`, route to Step 6B.
+5. **Sequential Subagent Execution, Test-Remediation Loop & Glue in `<repo-cteo>`:**
+   - Run `library-agent`s then `slice-agent`s sequentially bottom-up on `<repo-cteo>`:
+     1. Policy & non-breaking DB check (any potentially breaking/destructive or legacy DB change halts with `AWAITING_HUMAN_APPROVAL` unless pre-approved).
+     2. Temporal UP + ROLLBACK `.sql` applied to dev DB on feature branch (keeping Flyway untouched while iterating) -> commit.
+     3. Code + `@aquila-*` headers + strict `index.ts` -> commit.
+     4. Unit tests -> **loop back to code/temporal SQL until 100% green** -> commit.
+     5. Slice DB integration tests (mocking external emails/webhooks/APIs) -> **loop back to code until 100% green** -> commit.
+     6. Promote `-plan.md` to `.md` -> commit.
+     7. Roll back temporal `.sql` in dev DB, delete temporal `.sql`, create & run official Flyway migration + ORM pull, and **re-run all slice tests until 100% green** -> commit.
+   - Require structured subagent reports; message/re-invoke subagents (`Model: "flash"`) to remediate recoverable test/compile errors, routing to Step 6B (`human-in-the-loop/`) ONLY on `AWAITING_HUMAN_APPROVAL` gates or unresolvable blockers.
    - Wire host `app/` glue in `<repo-cteo>`, verify compile, and commit.
 6. **Route Outcome:**
    - **6A (`completed/`):** In `<repo-cteo>`, merge `dev`, write brief `## 5. Execution Receipt`, move `in-progress/<file>.md` -> `completed/<file>.md`, commit, fast-forward `dev` in `<repo>` (`git -C <repo> merge --ff-only <branch>`), and park `<repo-cteo>` on `--detach dev`.
