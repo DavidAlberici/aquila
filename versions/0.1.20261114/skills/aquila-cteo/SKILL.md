@@ -1,7 +1,7 @@
 ---
 name: aquila-cteo
 description: >-
-  Reusable autonomous Aquila CTEO executor skill (`0.2.20261114`). Invoked on a
+  Reusable autonomous Aquila CTEO executor skill (`0.1.20261114`). Invoked on a
   cron schedule to claim one runnable work order from `queue/` into `in-progress/`,
   lock via `-plan.md` on `dev`, run `slice-agent` / `library-agent` builds and
   host glue inside the isolated `<repo-cteo>` git worktree, and route results to

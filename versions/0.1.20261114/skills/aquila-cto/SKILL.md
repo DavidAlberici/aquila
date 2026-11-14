@@ -1,7 +1,7 @@
 ---
 name: aquila-cto
 description: >-
-  Reusable interactive Aquila CTO planner skill (`0.2.20261114`). Reads Aquila
+  Reusable interactive Aquila CTO planner skill (`0.1.20261114`). Reads Aquila
   `.md` specs top-down and `development-queue/` state, designs slice/library/glue
   changes with the human, unblocks `human-in-the-loop/` items, and writes work
   orders into `agentic-development/development-queue/queue/` on `dev`.

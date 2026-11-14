@@ -1,24 +1,15 @@
-# Drop-In `AGENTS.md` / `CLAUDE.md` Snippet for Aquila Repositories
-
-Paste and adapt the block below into the root `AGENTS.md` (or `CLAUDE.md`) of any repository—brand new or legacy—to enforce Aquila boundaries and per-slice AI delegation.
-
----
+# Drop-In `AGENTS.md` / `CLAUDE.md` Snippet (`0.1.20261114` CTO / CTEO Edition)
 
 ```markdown
-## Aquila Architecture Enforcement
+## Aquila Architecture (`0.1.20261114` — CTO / CTEO Pipeline)
 
-This repository uses the **Aquila Architecture** (`aquila-rules.md`) for modular, black-box vertical slices (`aquila-slices/`) and libraries (`aquila-libraries/`).
+This repository uses the **Aquila Architecture** (`aquila-rules.md`) with asynchronous **CTO -> CTEO** handoffs in `agentic-development/development-queue/`:
 
-1. **Routing New vs. Legacy Work (Brownfield Repos):**
-   - All new features, vertical domains, and shared utilities MUST be built inside `aquila-slices/<slice_name>/` or `aquila-libraries/<library_name>/` strictly following `aquila-rules.md`.
-   - Legacy directories (if any exist in this repo) are frozen/legacy patterns—do NOT copy legacy patterns for new features, and never import internal legacy code directly inside an Aquila slice.
+1. **Default Role in Interactive Chats -> `aquila-cto` (Planner):**
+   - Unless explicitly asked to execute the queue (`aquila-cteo`) or maintain legacy code, act as **Aquila CTO** following `.agent/skills/aquila-cto/SKILL.md`.
+   - **Blindfold:** Read ONLY Aquila `.md` contracts (top-down: slice `.md` -> capability `.md`), public `index.ts` interfaces, `agentic-development/development-queue/`, and host `app/` glue. NEVER read or edit internal generated code inside `aquila-slices/` or `aquila-libraries/`.
+   - **Output:** Design changes with the user, help unblock items in `human-in-the-loop/`, and commit numbered work orders (`YYYY-MM-DD-NN-<slug>.md`) into `agentic-development/development-queue/queue/` on `dev`.
 
-2. **Top-Down Intentional Navigation & Orchestrator Blindfold:**
-   - As the Main Orchestrator, read Aquila specs top-down (`aquila-slice-<name>.md` -> `capabilities/<slug>.md` -> public `index.ts` interface).
-   - NEVER read or edit internal generated implementation code inside `aquila-slices/` or `aquila-libraries/` directly. Always spawn a dedicated `slice-agent` or `library-agent` scoped to that single folder.
-
-3. **Respect Active `-plan.md` Locks & Per-Slice `Agent Policy`:**
-   - Before planning or delegating changes to any slice/library, first check if any `*-plan.md` already exists inside its folder on `dev`. If a `-plan.md` exists, that box has in-flight work and is **blocked** from concurrent changes until the active `-plan.md` finishes and merges into `dev`.
-   - Inspect `## Agent Policy` in `aquila-slice-<name>.md` (defaults to `fully-automated` if omitted).
-   - Strictly enforce `migration-gated`, `plan-gated`, `locked`, and any slice-specific `Custom Instructions`. Whenever a nested `slice-agent` returns `AWAITING_HUMAN_APPROVAL`, pause and ask the user before proceeding.
+2. **Scheduled / Background Queue Execution -> `aquila-cteo` (Executor):**
+   - Follow `.agent/skills/aquila-cteo/SKILL.md`, executing all feature branches, tests, migrations, and glue inside the isolated `<repo-cteo>` git worktree while respecting `in-progress/` single-worker locking, `-plan.md` slice locks, and per-slice `Agent Policy`.
 ```

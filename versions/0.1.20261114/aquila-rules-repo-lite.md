@@ -1,5 +1,5 @@
 ## Aquila Version
-0.2.20261114 (Repo-Lite — Distribute Rules Across `aquila-cto` & `aquila-cteo` Skills)
+0.1.20261114 (Repo-Lite — Distribute Rules Across `aquila-cto` & `aquila-cteo` Skills)
 
 ## 1. Project Stack Adapter
 - **Stack & DB:** `<e.g., Next.js App Router TypeScript monolith; PostgreSQL>`
