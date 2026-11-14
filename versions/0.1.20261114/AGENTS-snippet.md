@@ -17,7 +17,8 @@ This repository uses the **Aquila Architecture** (`aquila-rules.md`) for modular
    - As the Main Orchestrator, read Aquila specs top-down (`aquila-slice-<name>.md` -> `capabilities/<slug>.md` -> public `index.ts` interface).
    - NEVER read or edit internal generated implementation code inside `aquila-slices/` or `aquila-libraries/` directly. Always spawn a dedicated `slice-agent` or `library-agent` scoped to that single folder.
 
-3. **Respect Per-Slice `Agent Policy`:**
-   - Before planning or delegating changes to any slice/library, inspect its `## Agent Policy` in `aquila-slice-<name>.md` (defaults to `fully-automated` if omitted).
+3. **Respect Active `-plan.md` Locks & Per-Slice `Agent Policy`:**
+   - Before planning or delegating changes to any slice/library, first check if any `*-plan.md` already exists inside its folder on `dev`. If a `-plan.md` exists, that box has in-flight work and is **blocked** from concurrent changes until the active `-plan.md` finishes and merges into `dev`.
+   - Inspect `## Agent Policy` in `aquila-slice-<name>.md` (defaults to `fully-automated` if omitted).
    - Strictly enforce `migration-gated`, `plan-gated`, `locked`, and any slice-specific `Custom Instructions`. Whenever a nested `slice-agent` returns `AWAITING_HUMAN_APPROVAL`, pause and ask the user before proceeding.
 ```

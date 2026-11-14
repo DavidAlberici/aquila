@@ -22,9 +22,12 @@ Key guarantees:
 
 ## Workflow
 
-### Phase 0: Inspect Target Repo Adapter & Slice Policy
+### Phase 0: Check Active `-plan.md` Lock, Repo Adapter & Slice Policy
 1. Read root `aquila-rules.md` (`## 0. Project Stack Adapter` for glue directory, test command, and DB migration workflow).
-2. If modifying an existing slice (or delegating to a family slice), read `aquila-slices/<slice_name>/aquila-slice-<slice_name>.md`:
+2. **Enforce Active `-plan.md` Mutex on `dev`:**
+   - Check `aquila-slices/<slice_name>/` (and `capabilities/`) on `dev` for any existing `*-plan.md` file.
+   - If **any `*-plan.md` file already exists**, `<slice_name>` already has an in-flight change in progress: **BLOCK** any new/concurrent change to `<slice_name>` until the existing `-plan.md` is completed, promoted to `.md`, and merged into `dev` (unless the user explicitly aborts the in-flight plan).
+3. If modifying an existing slice (or delegating to a family slice), read `aquila-slices/<slice_name>/aquila-slice-<slice_name>.md`:
    - Check **`## Agent Policy`** (`fully-automated` if omitted).
    - If `locked` and the user did not explicitly unlock this slice for modification, **STOP** and ask the user.
    - Verify **Allowed Slice Interactions** (`Parent`, `Children`, `Siblings`).

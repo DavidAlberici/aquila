@@ -18,7 +18,8 @@ Orchestrates creation or modification of horizontal utilities in `aquila-librari
 
 ## Workflow
 
-1. **Check Policy & Dependencies:**
+1. **Check Active `-plan.md` Lock, Policy & Dependencies:**
+   - Check `aquila-libraries/<library_name>/` on `dev` for any existing `*-plan.md` file. If one already exists, the library has an in-flight change in progress—**BLOCK** concurrent changes until the active `-plan.md` is promoted and merged to `dev`.
    - Read `aquila-rules.md` (`## 0. Project Stack Adapter`) and, if updating an existing library, `aquila-libraries/<library_name>/aquila-library-<library_name>.md`.
    - If `locked` without explicit user unlock, or if introducing another `aquila-library` dependency without human approval, **STOP** and ask the user.
 2. **Draft Plan on `dev`:**

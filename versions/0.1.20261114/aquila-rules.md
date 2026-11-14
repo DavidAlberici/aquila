@@ -103,8 +103,9 @@ Each slice (and library) configures how much autonomy AI agents have inside that
 3. **Parallel Reads, Sequential Writes:**
    - **Read-only queries** (capability checks, DTO questions) across allowed family `slice-agent`s may run **in parallel**.
    - **Code, SQL, and git mutations** MUST run **sequentially** (bottom-up: callee/child slice finishes and commits its public interface first; caller/parent slice consumes it next) to prevent git/DB collisions in a shared working tree.
-4. **Plan-First Branching & Policy Gate Bubbling (`AWAITING_HUMAN_APPROVAL`):**
-   - No code/SQL file may be touched until `-plan.md` is committed on `dev`.
+4. **Plan-First Branching, Active `-plan.md` Mutex & Policy Gate Bubbling (`AWAITING_HUMAN_APPROVAL`):**
+   - No code/SQL file may be touched until `-plan.md` is committed on `dev` (recording the `Active Branch`).
+   - **Active `-plan.md` Slice Lock:** The existence of *any* `*-plan.md` file inside `aquila-slices/<name>/` (or `aquila-libraries/<name>/`) on `dev` is an **exclusive in-flight lock** on that slice/library. While a `-plan.md` exists on `dev`, **any new or concurrent changes targeting that same slice/library MUST be blocked** until the in-flight `-plan.md` finishes (promoted to `.md`, `-plan.md` removed, and feature branch merged back to `dev`), unless the human explicitly aborts the active plan. When two requests map to the same slice, the Orchestrator must block/queue the second until the first `-plan.md` lifecycle is completely closed on `dev`.
    - Whenever any `slice-agent` (at any nesting depth) encounters a gate required by its `Agent Policy`, it halts before crossing the gate and returns `AWAITING_HUMAN_APPROVAL` up the chain to the Orchestrator so the Orchestrator prompts the human.
 5. **7-Step Atomic Feature-Branch Execution Loop:**
    1. Read `-plan.md` and `Agent Policy`.
