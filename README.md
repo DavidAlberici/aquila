@@ -15,4 +15,4 @@
 2. Create `aquila-slices/`, `aquila-libraries/`, and `agentic-development/development-queue/{queue,in-progress,completed,human-in-the-loop}/` in `<repo>`.
 3. Create the isolated CTEO git worktree once: `git -C <repo> worktree add --detach <repo-cteo> dev` (linking `node_modules` and dev `.env` files).
 4. Add [`versions/0.1.20261114/AGENTS-snippet.md`](./versions/0.1.20261114/AGENTS-snippet.md) to `<repo>/AGENTS.md` and copy [`versions/0.1.20261114/skills/`](./versions/0.1.20261114/skills/) (`aquila-cto` and `aquila-cteo`) into `<repo>/.agent/skills/`.
-5. Schedule `aquila-cteo` on a recurring 10-minute background cron.
+5. Set up **`aquila-cteo` to run in the background** (e.g., via your agent's recurring scheduler or a 10-minute cron) so it continuously checks `agentic-development/development-queue/queue/` for new work orders queued by the **CTO** and executes them autonomously inside `<repo-cteo>`.

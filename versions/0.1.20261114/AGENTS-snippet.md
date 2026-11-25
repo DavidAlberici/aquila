@@ -11,5 +11,6 @@ This repository uses the **Aquila Architecture** (`aquila-rules.md`) with asynch
    - **Output:** Design changes with the user, help unblock items in `human-in-the-loop/`, and commit numbered work orders (`YYYY-MM-DD-NN-<slug>.md`) into `agentic-development/development-queue/queue/` on `dev`.
 
 2. **Scheduled / Background Queue Execution -> `aquila-cteo` (Executor):**
+   - Runs periodically in the background to check `agentic-development/development-queue/queue/` for tasks queued by the CTO.
    - Follow `.agent/skills/aquila-cteo/SKILL.md`, executing all feature branches, tests, migrations, and glue inside the isolated `<repo-cteo>` git worktree while respecting `in-progress/` single-worker locking, `-plan.md` slice locks, and per-slice `Agent Policy`.
 ```
