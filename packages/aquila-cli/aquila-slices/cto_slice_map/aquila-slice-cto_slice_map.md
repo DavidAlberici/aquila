@@ -17,7 +17,7 @@ policy:
     - "Keep canvas slice nodes strictly minimalist: Slice Name, subtle policy accent bar, tiny +N child pill if parent, and clickable sprout badge if active work. Never show capability counts, intention counts, summaries, or DB/NFR details on canvas cards. Keep React components framework-agnostic (Next.js compatible)."
 ---
 
-# Aquila Slice: `cto_slice_map` (PLAN)
+# Aquila Slice: `cto_slice_map`
 
 ## Domain & Intent
 Provides the CTO Screen interactive Miro-lite architecture canvas displaying one hierarchy level of Aquila slices at a time, with relativistic 3-tier family connection weights, click/right-click Zoom In & See Internals actions, clickable sprout indicators, and persisted per-scope node layout callbacks.

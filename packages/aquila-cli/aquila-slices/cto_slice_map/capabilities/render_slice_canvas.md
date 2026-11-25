@@ -17,7 +17,7 @@ calls:
       - SliceInspectorPanel
 ---
 
-# Capability: Render Minimalist CTO Slice Map (PLAN)
+# Capability: Render Minimalist CTO Slice Map
 
 ## Flow & Payloads
 1. **Scope Filtering (1 Level at a Time):**
@@ -68,5 +68,5 @@ export interface CtoSliceMapProps {
   onLayoutChange?: (scopeKey: string, positions: Record<string, NodePosition>) => void;
   onOpenSliceWork?: (sliceName: string) => void;
 }
-export function CtoSliceMap(props: CtoSliceMapProps): JSX.Element;
+export function CtoSliceMap(props: CtoSliceMapProps): React.JSX.Element;
 ```
