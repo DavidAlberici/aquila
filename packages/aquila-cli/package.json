@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.cli.json",
+    "build": "tsc -p tsconfig.cli.json && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
