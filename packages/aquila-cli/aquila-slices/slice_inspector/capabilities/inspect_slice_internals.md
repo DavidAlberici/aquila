@@ -11,7 +11,7 @@ exports:
 calls: []
 ---
 
-# Capability: Inspect Slice Internals (PLAN)
+# Capability: Inspect Slice Internals
 
 ## Flow & Payloads
 - Renders a slide-over panel / detail view with two top tabs: **Slice Internals** (default) and **Tech Specifications** (delegated internally to `TechSpecificationsView`).
@@ -38,5 +38,5 @@ export interface SliceInspectorPanelProps {
   onSelectSlice?: (sliceName: string) => void;
   onOpenSliceWork?: (sliceName: string) => void;
 }
-export function SliceInspectorPanel(props: SliceInspectorPanelProps): JSX.Element;
+export function SliceInspectorPanel(props: SliceInspectorPanelProps): React.JSX.Element;
 ```

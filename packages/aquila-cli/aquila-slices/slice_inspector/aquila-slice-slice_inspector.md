@@ -13,7 +13,7 @@ policy:
     - "Keep React components framework-agnostic (Next.js compatible) with zero Node.js or Vite-specific imports."
 ---
 
-# Aquila Slice: `slice_inspector` (PLAN)
+# Aquila Slice: `slice_inspector`
 
 ## Domain & Intent
 Provides the slide-over detail inspector for the CTO Screen, enabling architects and developers to inspect a selected slice's capabilities, child slices, family connections, governance policy, database schema, non-functional requirements, referenced Aquila libraries, and governance diagnostics.

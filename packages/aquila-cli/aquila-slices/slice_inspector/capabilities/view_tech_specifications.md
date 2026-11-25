@@ -12,7 +12,7 @@ exports:
 calls: []
 ---
 
-# Capability: View Slice Tech Specifications (PLAN)
+# Capability: View Slice Tech Specifications
 
 ## Flow & Payloads
 - Displays `db_prefix` (or `"Stateless (db_prefix: null)"`), parsed `dbTables` (each table with columns: name, type, constraints, description, and prefix-match indicator) plus raw `databaseMarkdown` when no structured tables were extracted.
@@ -30,5 +30,5 @@ export interface TechSpecificationsViewProps {
   libraries: LibrarySpec[];
   diagnostics: Diagnostic[];
 }
-export function TechSpecificationsView(props: TechSpecificationsViewProps): JSX.Element;
+export function TechSpecificationsView(props: TechSpecificationsViewProps): React.JSX.Element;
 ```
