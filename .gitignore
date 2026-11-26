@@ -1,0 +1,6 @@
+# Local agentic development workspace (kept private for now)
+agentic-development/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db

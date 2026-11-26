@@ -2,6 +2,12 @@
   "name": "aquila-cli",
   "version": "0.1.0",
   "description": "Zero-lock-in open-source CLI and interactive visualizer for Aquila 0.2.20261125 repositories.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DavidAlberici/aquila.git",
+    "directory": "packages/aquila-cli"
+  },
   "type": "module",
   "bin": {
     "aquila": "./dist/bin/aquila.js"
