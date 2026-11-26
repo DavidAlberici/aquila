@@ -195,118 +195,79 @@ function makeModel(overrides: {
 }
 
 describe('CpoIntentionsScreen', () => {
-  it('renders the vision banner when intentionsVisionMarkdown is present and omits it when absent', () => {
+  it('renders a light minimalist layout without dark containers or outdated terminology', () => {
+    const model = makeModel({
+      intentionsVisionMarkdown: 'Deliver **clear** outcomes with `minimal` UI.',
+    });
+
+    const { container } = render(<CpoIntentionsScreen model={model} />);
+
+    expect(screen.getByRole('heading', { name: 'Product Intentions' })).toBeInTheDocument();
+    expect(
+      screen.getByText('High-level product outcomes and the features that deliver them.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('2 intentions')).toBeInTheDocument();
+
+    const html = container.innerHTML;
+    expect(html).not.toContain('bg-slate-900');
+    expect(html).not.toContain('bg-slate-950');
+    expect(html).not.toContain('bg-indigo-950');
+    expect(html).not.toContain('border-slate-800');
+    expect(html).not.toContain('text-slate-100');
+
+    const disallowedCopy = new RegExp(['black', 'box'].join('[- ]?'), 'i');
+    expect(container.textContent ?? '').not.toMatch(disallowedCopy);
+  });
+
+  it('renders the quiet vision callout when intentionsVisionMarkdown is present and omits it when empty', () => {
     const withVision = makeModel({
       intentionsVisionMarkdown:
-        '# Vision\nEmpower **product owners** with `zero-lock-in` visibility.\n- Trace outcomes to slices',
+        '# Vision\nEmpower **product owners** with `zero-lock-in` visibility.\n- Trace outcomes to features',
     });
 
     const { rerender } = render(<CpoIntentionsScreen model={withVision} />);
 
     const banner = screen.getByRole('region', { name: 'Product Vision' });
     expect(banner).toBeInTheDocument();
+    expect(within(banner).getByText('Vision')).toBeInTheDocument();
     expect(within(banner).getByText('product owners')).toBeInTheDocument();
     expect(within(banner).getByText('zero-lock-in')).toBeInTheDocument();
-    expect(within(banner).getByText(/Trace outcomes to slices/)).toBeInTheDocument();
+    expect(within(banner).getByText(/Trace outcomes to features/)).toBeInTheDocument();
 
     const withoutVision = makeModel({ intentionsVisionMarkdown: '   ' });
     rerender(<CpoIntentionsScreen model={withoutVision} />);
     expect(screen.queryByRole('region', { name: 'Product Vision' })).not.toBeInTheDocument();
   });
 
-  it('renders intention cards with title, id slug, summary, and catalog/derived badges', () => {
+  it('renders intention cards with Derived-only badge behavior and no noisy id or catalog pills', () => {
     const model = makeModel();
     render(<CpoIntentionsScreen model={model} />);
 
     const catalogCard = screen.getByTestId('intention-card-explore-architecture');
     expect(within(catalogCard).getByText('Explore System Architecture')).toBeInTheDocument();
-    expect(within(catalogCard).getByText('explore-architecture')).toBeInTheDocument();
     expect(
       within(catalogCard).getByText('Understand how slices collaborate and trace boundaries.'),
     ).toBeInTheDocument();
-    expect(within(catalogCard).getByText('catalog')).toBeInTheDocument();
-    expect(within(catalogCard).getByText(/2 slices · 2 capabilities/)).toBeInTheDocument();
+    expect(within(catalogCard).queryByText('explore-architecture')).not.toBeInTheDocument();
+    expect(within(catalogCard).queryByText(/^catalog$/i)).not.toBeInTheDocument();
+    expect(within(catalogCard).queryByText(/^derived$/i)).not.toBeInTheDocument();
 
     const derivedCard = screen.getByTestId('intention-card-track-agent-queue');
     expect(within(derivedCard).getByText('Monitor Agentic Queue')).toBeInTheDocument();
-    expect(within(derivedCard).getByText('track-agent-queue')).toBeInTheDocument();
-    expect(within(derivedCard).getByText('derived')).toBeInTheDocument();
-    expect(within(derivedCard).getByText(/1 slice · 1 capability/)).toBeInTheDocument();
+    expect(within(derivedCard).queryByText('track-agent-queue')).not.toBeInTheDocument();
+    expect(within(derivedCard).getByText('Derived')).toBeInTheDocument();
   });
 
-  it('handles derived intentions gracefully when aquila-intentions.md is absent', () => {
-    const model = makeModel({
-      hasIntentionsCatalog: false,
-      intentionsVisionMarkdown: '',
-      intentions: [
-        {
-          id: 'derived-only-goal',
-          title: 'Derived Only Goal',
-          summary: 'Inferred directly from capability frontmatter.',
-          source: 'derived',
-          capabilityCount: 1,
-          enablingSlices: [{ slice: 'cto_slice_map', capabilities: ['render_slice_graph'] }],
-        },
-      ],
-    });
-
-    render(<CpoIntentionsScreen model={model} />);
-
-    expect(screen.queryByRole('region', { name: 'Product Vision' })).not.toBeInTheDocument();
-    expect(screen.getByText('Derived Only Goal')).toBeInTheDocument();
-    expect(screen.getByText('derived')).toBeInTheDocument();
-    expect(screen.getByText('1 derived')).toBeInTheDocument();
-  });
-
-  it('filters intentions by title, id, summary, and enabling slice name, and shows a clear no-match state', () => {
-    const model = makeModel();
-    render(<CpoIntentionsScreen model={model} />);
-
-    const searchInput = screen.getByLabelText('Search intentions');
-
-    // Filter by title (case-insensitive)
-    fireEvent.change(searchInput, { target: { value: 'AGENTIC' } });
-    expect(screen.queryByTestId('intention-card-explore-architecture')).not.toBeInTheDocument();
-    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
-
-    // Filter by id
-    fireEvent.change(searchInput, { target: { value: 'explore-architecture' } });
-    expect(screen.getByTestId('intention-card-explore-architecture')).toBeInTheDocument();
-    expect(screen.queryByTestId('intention-card-track-agent-queue')).not.toBeInTheDocument();
-
-    // Filter by summary
-    fireEvent.change(searchInput, { target: { value: 'work orders' } });
-    expect(screen.queryByTestId('intention-card-explore-architecture')).not.toBeInTheDocument();
-    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
-
-    // Filter by enabling slice name
-    fireEvent.change(searchInput, { target: { value: 'slice_inspector' } });
-    expect(screen.getByTestId('intention-card-explore-architecture')).toBeInTheDocument();
-    expect(screen.queryByTestId('intention-card-track-agent-queue')).not.toBeInTheDocument();
-
-    // No match state + reset
-    fireEvent.change(searchInput, { target: { value: 'nonexistent-query' } });
-    const noMatchRegion = screen.getByRole('region', { name: 'No matching intentions' });
-    expect(within(noMatchRegion).getByText(/nonexistent-query/)).toBeInTheDocument();
-
-    fireEvent.click(within(noMatchRegion).getByRole('button', { name: 'Reset search' }));
-    expect(screen.getByTestId('intention-card-explore-architecture')).toBeInTheDocument();
-    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
-  });
-
-  it('expands an intention card to show enabling slices and resolved capability titles/summaries, and invokes onOpenSliceInMap', () => {
+  it('renders enabling features immediately on initial load without expand toggles and navigates on slice click', () => {
     const onOpenSliceInMap = vi.fn();
     const model = makeModel();
 
     render(<CpoIntentionsScreen model={model} onOpenSliceInMap={onOpenSliceInMap} />);
 
     const card = screen.getByTestId('intention-card-explore-architecture');
-    const toggleBtn = within(card).getByRole('button', { expanded: false });
 
-    expect(within(card).queryByText('Render Slice Graph')).not.toBeInTheDocument();
-
-    fireEvent.click(toggleBtn);
-    expect(within(card).getByRole('button', { expanded: true })).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { expanded: false })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { expanded: true })).not.toBeInTheDocument();
 
     expect(within(card).getByText('Render Slice Graph')).toBeInTheDocument();
     expect(
@@ -316,14 +277,69 @@ describe('CpoIntentionsScreen', () => {
     expect(
       within(card).getByText('Shows capabilities, calls, libraries, and policy rules.'),
     ).toBeInTheDocument();
+    expect(within(card).queryByText('render_slice_graph')).not.toBeInTheDocument();
 
-    const sliceBtn = within(card).getByRole('button', { name: /slice_inspector/ });
+    const sliceBtn = within(card).getByRole('button', { name: 'slice_inspector ↗' });
     fireEvent.click(sliceBtn);
     expect(onOpenSliceInMap).toHaveBeenCalledTimes(1);
     expect(onOpenSliceInMap).toHaveBeenCalledWith('slice_inspector');
   });
 
-  it('handles unresolved slices/capabilities and empty enablingSlices gracefully on expand', () => {
+  it('filters intentions by intention fields, slice name, and capability title/summary/slug, with Reset search', () => {
+    const model = makeModel();
+    render(<CpoIntentionsScreen model={model} />);
+
+    const searchInput = screen.getByLabelText('Search intentions');
+
+    // Filter by intention title (case-insensitive)
+    fireEvent.change(searchInput, { target: { value: 'AGENTIC' } });
+    expect(screen.queryByTestId('intention-card-explore-architecture')).not.toBeInTheDocument();
+    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+
+    // Filter by intention id
+    fireEvent.change(searchInput, { target: { value: 'explore-architecture' } });
+    expect(screen.getByTestId('intention-card-explore-architecture')).toBeInTheDocument();
+    expect(screen.queryByTestId('intention-card-track-agent-queue')).not.toBeInTheDocument();
+
+    // Filter by intention summary
+    fireEvent.change(searchInput, { target: { value: 'work orders' } });
+    expect(screen.queryByTestId('intention-card-explore-architecture')).not.toBeInTheDocument();
+    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
+
+    // Filter by enabling slice name
+    fireEvent.change(searchInput, { target: { value: 'slice_inspector' } });
+    expect(screen.getByTestId('intention-card-explore-architecture')).toBeInTheDocument();
+    expect(screen.queryByTestId('intention-card-track-agent-queue')).not.toBeInTheDocument();
+
+    // Filter by capability title
+    fireEvent.change(searchInput, { target: { value: 'Browse Work Orders' } });
+    expect(screen.queryByTestId('intention-card-explore-architecture')).not.toBeInTheDocument();
+    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
+
+    // Filter by capability summary
+    fireEvent.change(searchInput, { target: { value: 'parent-child and call edges' } });
+    expect(screen.getByTestId('intention-card-explore-architecture')).toBeInTheDocument();
+    expect(screen.queryByTestId('intention-card-track-agent-queue')).not.toBeInTheDocument();
+
+    // Filter by capability slug
+    fireEvent.change(searchInput, { target: { value: 'browse_work_orders' } });
+    expect(screen.queryByTestId('intention-card-explore-architecture')).not.toBeInTheDocument();
+    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
+
+    // No match state + Reset search
+    fireEvent.change(searchInput, { target: { value: 'nonexistent-query' } });
+    expect(screen.getByText('0 of 2')).toBeInTheDocument();
+    const noMatchRegion = screen.getByRole('region', { name: 'No matching intentions' });
+    expect(within(noMatchRegion).getByText(/nonexistent-query/)).toBeInTheDocument();
+
+    fireEvent.click(within(noMatchRegion).getByRole('button', { name: 'Reset search' }));
+    expect(screen.getByTestId('intention-card-explore-architecture')).toBeInTheDocument();
+    expect(screen.getByTestId('intention-card-track-agent-queue')).toBeInTheDocument();
+    expect(screen.getByText('2 intentions')).toBeInTheDocument();
+  });
+
+  it('handles unresolved slices/capabilities and intentions with no mapped features gracefully', () => {
     const model = makeModel({
       intentions: [
         {
@@ -333,6 +349,14 @@ describe('CpoIntentionsScreen', () => {
           source: 'catalog',
           capabilityCount: 0,
           enablingSlices: [],
+        },
+        {
+          id: 'empty-cap-slice-goal',
+          title: 'Slice Without Capabilities',
+          summary: 'Has an enablingSlices entry with zero capabilities.',
+          source: 'catalog',
+          capabilityCount: 0,
+          enablingSlices: [{ slice: 'empty_slice', capabilities: [] }],
         },
         {
           id: 'missing-slice-goal',
@@ -349,18 +373,21 @@ describe('CpoIntentionsScreen', () => {
     render(<CpoIntentionsScreen model={model} />);
 
     const unmappedCard = screen.getByTestId('intention-card-unmapped-goal');
-    fireEvent.click(within(unmappedCard).getByRole('button', { expanded: false }));
     expect(
-      within(unmappedCard).getByText('No enabling slices or capabilities declare this intention yet.'),
+      within(unmappedCard).getByText('No enabling features mapped to this intention yet.'),
+    ).toBeInTheDocument();
+
+    const emptyCapCard = screen.getByTestId('intention-card-empty-cap-slice-goal');
+    expect(
+      within(emptyCapCard).getByText('No enabling features mapped to this intention yet.'),
     ).toBeInTheDocument();
 
     const missingCard = screen.getByTestId('intention-card-missing-slice-goal');
-    fireEvent.click(within(missingCard).getByRole('button', { expanded: false }));
-    expect(within(missingCard).getByRole('button', { name: /ghost_slice/ })).toBeInTheDocument();
-    expect(within(missingCard).getAllByText('ghost_cap').length).toBeGreaterThanOrEqual(1);
+    expect(within(missingCard).getByRole('button', { name: 'ghost_slice ↗' })).toBeInTheDocument();
+    expect(within(missingCard).getByText('ghost_cap')).toBeInTheDocument();
   });
 
-  it('displays a clear empty state when model.intentions is empty', () => {
+  it('displays a clean empty state and hides search when model.intentions is empty', () => {
     const emptyModel = makeModel({
       intentions: [],
       slices: [],
@@ -373,6 +400,7 @@ describe('CpoIntentionsScreen', () => {
     const emptyRegion = screen.getByRole('region', { name: 'No intentions available' });
     expect(within(emptyRegion).getByText('No product intentions defined yet')).toBeInTheDocument();
     expect(within(emptyRegion).getByText('aquila-intentions.md')).toBeInTheDocument();
+    expect(within(emptyRegion).getByText('intentions')).toBeInTheDocument();
     expect(screen.queryByLabelText('Search intentions')).not.toBeInTheDocument();
   });
 });
