@@ -1,0 +1,34 @@
+{
+  "name": "aquila-command-center",
+  "version": "0.2.0",
+  "description": "Standalone Aquila 0.2.20261125 React Command Center (CTO Topology Dashboard, CPO Intentions & Queue Dashboard, Governance Atlas & Diagram Plugin API).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DavidAlberici/aquila.git",
+    "directory": "packages/aquila-command-center"
+  },
+  "type": "module",
+  "bin": {
+    "aquila-command-center": "./bin/aquila-command-center.mjs"
+  },
+  "scripts": {
+    "dev": "node ./bin/aquila-command-center.mjs --dev",
+    "build": "node ./bin/aquila-command-center.mjs --build-only",
+    "map": "node ./bin/aquila-command-center.mjs",
+    "lint:aquila": "node ./bin/aquila-command-center.mjs --lint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react-swc": "^3.11.0",
+    "typescript": "~5.9.0",
+    "vite": "^6.4.0"
+  }
+}

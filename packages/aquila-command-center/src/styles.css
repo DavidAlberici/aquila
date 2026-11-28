@@ -1,0 +1,352 @@
+:root,
+[data-theme='dark'] {
+  --bg: #080d1a;
+  --bg-subtle: #0d1526;
+  --panel: #10192d;
+  --card: #15213a;
+  --card-hover: #1b2a49;
+  --card-border: #263859;
+  --border: #1e2d47;
+  --fg: #f1f5f9;
+  --muted: #94a3b8;
+  --code-bg: #0b1324;
+  --code-fg: #7dd3fc;
+
+  --primary: #38bdf8;
+  --primary-fg: #061321;
+  --accent-indigo: #818cf8;
+  --accent-violet: #a78bfa;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme='light'] {
+  --bg: #f4f7fb;
+  --bg-subtle: #edf2f8;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --card-hover: #f0f6fc;
+  --card-border: #cbd5e1;
+  --border: #dce4ee;
+  --fg: #0f172a;
+  --muted: #475569;
+  --code-bg: #f1f5f9;
+  --code-fg: #0369a1;
+
+  --primary: #0284c7;
+  --primary-fg: #ffffff;
+  --accent-indigo: #4f46e5;
+  --accent-violet: #7c3aed;
+  --success: #059669;
+  --warning: #d97706;
+  --error: #dc2626;
+  --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Shell Layout */
+.aq-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.aq-topbar {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.aq-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aq-brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--primary), var(--accent-indigo));
+  color: var(--primary-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+
+.aq-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.aq-tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 140ms ease;
+}
+
+.aq-tab:hover {
+  color: var(--fg);
+  background: var(--card);
+  border-color: var(--card-border);
+}
+
+.aq-tab.active {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+}
+
+.aq-tab-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(125, 211, 252, 0.16);
+  color: currentColor;
+  border: 1px solid currentColor;
+  opacity: 0.9;
+}
+
+.aq-main {
+  flex: 1;
+  max-width: 1520px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* KPI Strip */
+.aq-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+}
+
+.aq-kpi {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aq-kpi-val {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.aq-kpi-lbl {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Cards & Panels */
+.aq-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.aq-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+/* Pills & Buttons */
+.aq-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  color: var(--fg);
+}
+
+.aq-pill-btn {
+  cursor: pointer;
+  transition: all 130ms ease;
+}
+
+.aq-pill-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.aq-btn {
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 130ms ease;
+}
+
+.aq-btn:hover {
+  border-color: var(--primary);
+}
+
+.aq-btn.active {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+}
+
+.aq-input {
+  background: var(--bg-subtle);
+  color: var(--fg);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.aq-input:focus {
+  border-color: var(--primary);
+}
+
+/* Topology SVG Animations */
+.aq-svg-node {
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+
+.aq-svg-node:hover rect.aq-node-box {
+  fill: var(--card-hover);
+}
+
+@keyframes aqDashFlow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+.aq-edge-animated {
+  stroke-dasharray: 6 3;
+  animation: aqDashFlow 0.85s linear infinite;
+}
+
+/* Split Layout for CTO / CPO Dashboards */
+.aq-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(360px, 0.95fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1120px) {
+  .aq-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Markdown Viewer */
+.aq-md {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.aq-md p {
+  margin: 0 0 8px;
+}
+
+.aq-md ul {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+}
+
+.aq-md li {
+  margin-bottom: 4px;
+}
+
+.aq-md code {
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11.5px;
+}
+
+.aq-md pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  overflow-x: auto;
+  margin: 6px 0 10px;
+}
+
+.aq-md pre code {
+  background: transparent;
+  padding: 0;
+  color: var(--fg);
+}

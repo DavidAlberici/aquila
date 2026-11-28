@@ -1,0 +1,932 @@
+/**
+ * Aquila 0.2.20261125 Zero-Dependency Repository Scanner & Governance Linter
+ *
+ * Pure Node ESM module with zero external dependencies so it can run standalone
+ * in CI, inside Vite dev middleware, or via the CLI generator.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const AQUILA_VERSION = '0.2.20261125';
+export const POLICY_PRESETS = ['fully-automated', 'migration-gated', 'plan-gated', 'locked'];
+
+function stripInlineComment(line) {
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '\\' && inDouble) {
+      i++;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      if (inSingle && line[i + 1] === "'") {
+        i++;
+        continue;
+      }
+      inSingle = !inSingle;
+    } else if (ch === '"' && !inSingle) {
+      inDouble = !inDouble;
+    } else if (ch === '#' && !inSingle && !inDouble) {
+      if (i === 0 || /\s/.test(line[i - 1])) {
+        return line.slice(0, i).trimEnd();
+      }
+    }
+  }
+  return line.trimEnd();
+}
+
+function splitTopLevel(str, delimiter = ',') {
+  const parts = [];
+  let current = '';
+  let depthSquare = 0;
+  let depthCurly = 0;
+  let inSingle = false;
+  let inDouble = false;
+
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '\\' && inDouble) {
+      current += ch + (str[i + 1] ?? '');
+      i++;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      if (inSingle && str[i + 1] === "'") {
+        current += "''";
+        i++;
+        continue;
+      }
+      inSingle = !inSingle;
+      current += ch;
+      continue;
+    }
+    if (ch === '"' && !inSingle) {
+      inDouble = !inDouble;
+      current += ch;
+      continue;
+    }
+    if (!inSingle && !inDouble) {
+      if (ch === '[') depthSquare++;
+      else if (ch === ']') depthSquare = Math.max(0, depthSquare - 1);
+      else if (ch === '{') depthCurly++;
+      else if (ch === '}') depthCurly = Math.max(0, depthCurly - 1);
+      else if (ch === delimiter && depthSquare === 0 && depthCurly === 0) {
+        parts.push(current.trim());
+        current = '';
+        continue;
+      }
+    }
+    current += ch;
+  }
+  if (current.trim().length > 0) parts.push(current.trim());
+  return parts;
+}
+
+function findUnquotedColon(str) {
+  let inSingle = false;
+  let inDouble = false;
+  let depthSquare = 0;
+  let depthCurly = 0;
+
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (ch === '\\' && inDouble) {
+      i++;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      if (inSingle && str[i + 1] === "'") {
+        i++;
+        continue;
+      }
+      inSingle = !inSingle;
+      continue;
+    }
+    if (ch === '"' && !inSingle) {
+      inDouble = !inDouble;
+      continue;
+    }
+    if (!inSingle && !inDouble) {
+      if (ch === '[') depthSquare++;
+      else if (ch === ']') depthSquare = Math.max(0, depthSquare - 1);
+      else if (ch === '{') depthCurly++;
+      else if (ch === '}') depthCurly = Math.max(0, depthCurly - 1);
+      else if (ch === ':' && depthSquare === 0 && depthCurly === 0) {
+        if (i === str.length - 1 || /\s/.test(str[i + 1])) return i;
+      }
+    }
+  }
+  return -1;
+}
+
+function unquoteDouble(raw) {
+  const inner = raw.slice(1, -1);
+  return inner.replace(/\\(["\\ntr0]|u[0-9a-fA-F]{4})/g, (_, esc) => {
+    if (esc === '"') return '"';
+    if (esc === '\\') return '\\';
+    if (esc === 'n') return '\n';
+    if (esc === 't') return '\t';
+    if (esc === 'r') return '\r';
+    if (esc === '0') return '\0';
+    if (esc.startsWith('u')) return String.fromCharCode(parseInt(esc.slice(1), 16));
+    return esc;
+  });
+}
+
+function parseFlowValue(raw) {
+  const val = raw.trim();
+  if (val === '' || val === 'null' || val === 'Null' || val === 'NULL' || val === '~') return null;
+  if (val === 'true' || val === 'True' || val === 'TRUE') return true;
+  if (val === 'false' || val === 'False' || val === 'FALSE') return false;
+  if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) return unquoteDouble(val);
+  if (val.startsWith("'") && val.endsWith("'") && val.length >= 2) {
+    return val.slice(1, -1).replace(/''/g, "'");
+  }
+  if (val.startsWith('[') && val.endsWith(']')) {
+    const inner = val.slice(1, -1).trim();
+    if (!inner) return [];
+    return splitTopLevel(inner, ',').map((item) => parseFlowValue(item));
+  }
+  if (val.startsWith('{') && val.endsWith('}')) {
+    const inner = val.slice(1, -1).trim();
+    const obj = {};
+    if (!inner) return obj;
+    for (const pair of splitTopLevel(inner, ',')) {
+      const colonIdx = findUnquotedColon(pair);
+      if (colonIdx !== -1) {
+        const k = parseFlowValue(pair.slice(0, colonIdx).trim());
+        const v = parseFlowValue(pair.slice(colonIdx + 1).trim());
+        obj[String(k)] = v;
+      }
+    }
+    return obj;
+  }
+  if (/^-?\d+(\.\d+)?$/.test(val)) return Number(val);
+  return val;
+}
+
+export function parseYaml(yamlText) {
+  const rawLines = yamlText.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  const lines = rawLines.map((raw) => {
+    const indent = (raw.match(/^[ ]*/) ?? [''])[0].length;
+    const text = stripInlineComment(raw.slice(indent));
+    return { raw, indent, text };
+  });
+
+  let idx = 0;
+  function skipEmpty() {
+    while (idx < lines.length && lines[idx].text === '') idx++;
+  }
+
+  function parseBlockScalar(header, parentIndent) {
+    const folded = header.startsWith('>');
+    const chomp = header.includes('-') ? 'strip' : header.includes('+') ? 'keep' : 'clip';
+    idx++;
+    const collected = [];
+    let blockIndent = null;
+    while (idx < lines.length) {
+      const line = lines[idx];
+      if (line.raw.trim() === '') {
+        collected.push('');
+        idx++;
+        continue;
+      }
+      const lineIndent = (line.raw.match(/^[ ]*/) ?? [''])[0].length;
+      if (lineIndent <= parentIndent) break;
+      if (blockIndent === null) blockIndent = lineIndent;
+      collected.push(line.raw.slice(Math.min(blockIndent, lineIndent)));
+      idx++;
+    }
+    let trailingBlanks = 0;
+    while (collected.length > 0 && collected[collected.length - 1] === '') {
+      collected.pop();
+      trailingBlanks++;
+    }
+    let result;
+    if (!folded) {
+      result = collected.join('\n');
+    } else {
+      const paragraphs = [];
+      let buf = [];
+      for (const l of collected) {
+        if (l === '') {
+          if (buf.length > 0) {
+            paragraphs.push(buf.join(' '));
+            buf = [];
+          }
+          paragraphs.push('');
+        } else {
+          buf.push(l);
+        }
+      }
+      if (buf.length > 0) paragraphs.push(buf.join(' '));
+      result = paragraphs.join('\n').replace(/\n\n+/g, (m) => m.slice(0, m.length - 1) || '\n');
+    }
+    if (chomp === 'keep') result += '\n'.repeat(1 + trailingBlanks);
+    else if (chomp === 'clip' && collected.length > 0) result += '\n';
+    return result;
+  }
+
+  function parseNode(minIndent) {
+    skipEmpty();
+    if (idx >= lines.length || lines[idx].indent < minIndent) return null;
+    const line = lines[idx];
+    if (line.text === '-' || line.text.startsWith('- ')) return parseSequence(line.indent);
+    if (findUnquotedColon(line.text) !== -1) return parseMapping(line.indent);
+    idx++;
+    return parseFlowValue(line.text);
+  }
+
+  function parseSequence(seqIndent) {
+    const arr = [];
+    while (true) {
+      skipEmpty();
+      if (idx >= lines.length) break;
+      const line = lines[idx];
+      if (line.indent !== seqIndent) break;
+      if (!(line.text === '-' || line.text.startsWith('- '))) break;
+      const rest = line.text.slice(1).trimStart();
+      if (rest === '') {
+        idx++;
+        arr.push(parseNode(seqIndent + 1));
+        continue;
+      }
+      if (/^[|>][+-]?$/.test(rest)) {
+        arr.push(parseBlockScalar(rest, seqIndent));
+        continue;
+      }
+      const colonIdx = findUnquotedColon(rest);
+      if (colonIdx !== -1 && !rest.startsWith('{') && !rest.startsWith('[')) {
+        const obj = {};
+        const key = String(parseFlowValue(rest.slice(0, colonIdx).trim()));
+        const valRaw = rest.slice(colonIdx + 1).trim();
+        const itemContentIndent = line.indent + (line.text.length - rest.length);
+        if (valRaw === '') {
+          idx++;
+          skipEmpty();
+          if (idx < lines.length && lines[idx].indent >= itemContentIndent) {
+            if (
+              lines[idx].indent > itemContentIndent ||
+              lines[idx].text.startsWith('- ') ||
+              lines[idx].text === '-'
+            ) {
+              obj[key] = parseNode(lines[idx].indent);
+            } else {
+              obj[key] = null;
+            }
+          } else {
+            obj[key] = null;
+          }
+        } else if (/^[|>][+-]?$/.test(valRaw)) {
+          obj[key] = parseBlockScalar(valRaw, itemContentIndent);
+        } else {
+          idx++;
+          obj[key] = parseFlowValue(valRaw);
+        }
+        skipEmpty();
+        if (
+          idx < lines.length &&
+          lines[idx].indent === itemContentIndent &&
+          findUnquotedColon(lines[idx].text) !== -1
+        ) {
+          Object.assign(obj, parseMapping(itemContentIndent));
+        }
+        arr.push(obj);
+      } else {
+        idx++;
+        arr.push(parseFlowValue(rest));
+      }
+    }
+    return arr;
+  }
+
+  function parseMapping(mapIndent) {
+    const obj = {};
+    while (true) {
+      skipEmpty();
+      if (idx >= lines.length) break;
+      const line = lines[idx];
+      if (line.indent !== mapIndent) break;
+      if (line.text === '-' || line.text.startsWith('- ')) break;
+      const colonIdx = findUnquotedColon(line.text);
+      if (colonIdx === -1) break;
+      const key = String(parseFlowValue(line.text.slice(0, colonIdx).trim()));
+      const valRaw = line.text.slice(colonIdx + 1).trim();
+      if (valRaw === '') {
+        idx++;
+        skipEmpty();
+        if (idx < lines.length) {
+          const next = lines[idx];
+          if (next.indent > mapIndent) obj[key] = parseNode(next.indent);
+          else if (next.indent === mapIndent && (next.text === '-' || next.text.startsWith('- '))) {
+            obj[key] = parseSequence(next.indent);
+          } else obj[key] = null;
+        } else obj[key] = null;
+      } else if (/^[|>][+-]?$/.test(valRaw)) {
+        obj[key] = parseBlockScalar(valRaw, mapIndent);
+      } else {
+        idx++;
+        obj[key] = parseFlowValue(valRaw);
+      }
+    }
+    return obj;
+  }
+
+  skipEmpty();
+  if (idx >= lines.length) return {};
+  const parsed = parseNode(lines[idx].indent);
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+}
+
+export function parseMarkdownFile(filePath) {
+  const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  let frontmatter = {};
+  let hasFrontmatter = false;
+  let body = raw;
+  const fmMatch = raw.match(/^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/);
+  if (fmMatch) {
+    hasFrontmatter = true;
+    frontmatter = parseYaml(fmMatch[1]);
+    body = raw.slice(fmMatch[0].length);
+  }
+  const sections = {};
+  let currentHeading = '__preamble__';
+  let buffer = [];
+  let inFence = false;
+  let fenceChar = '';
+  for (const line of body.split('\n')) {
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const ch = fenceMatch[1][0];
+      if (!inFence) {
+        inFence = true;
+        fenceChar = ch;
+      } else if (ch === fenceChar) {
+        inFence = false;
+        fenceChar = '';
+      }
+    }
+    if (!inFence) {
+      const h2Match = line.match(/^##\s+(.+?)\s*$/);
+      if (h2Match) {
+        sections[currentHeading] = buffer.join('\n').trim();
+        currentHeading = h2Match[1].trim();
+        buffer = [];
+        continue;
+      }
+    }
+    buffer.push(line);
+  }
+  sections[currentHeading] = buffer.join('\n').trim();
+  return { raw, hasFrontmatter, frontmatter, body: body.trim(), sections };
+}
+
+function stripHtmlCommentsOutsideFences(md) {
+  if (!md) return '';
+  const parts = md.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/g);
+  return parts
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(/<!--[\s\S]*?-->/g, '')))
+    .join('')
+    .trim();
+}
+
+function slugToTitle(slug) {
+  return String(slug || '')
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+function normalizeStringArray(val) {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((v) => (v === null || v === undefined ? '' : String(v).trim()))
+    .filter(Boolean);
+}
+
+function normalizeCalls(val) {
+  if (!Array.isArray(val)) return [];
+  const result = [];
+  for (const entry of val) {
+    if (!entry) continue;
+    if (typeof entry === 'string') {
+      const trimmed = entry.trim();
+      if (trimmed) result.push({ slice: trimmed, symbols: [] });
+    } else if (typeof entry === 'object' && 'slice' in entry && entry.slice) {
+      result.push({
+        slice: String(entry.slice).trim(),
+        symbols: normalizeStringArray(entry.symbols),
+      });
+    }
+  }
+  return result;
+}
+
+function normalizePolicy(val) {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) {
+    return { preset: 'fully-automated', instructions: [] };
+  }
+  const rawPreset = val.preset ? String(val.preset).trim() : 'fully-automated';
+  return { preset: rawPreset, instructions: normalizeStringArray(val.instructions) };
+}
+
+function extractPersonas(title, rawPersonas) {
+  const personas = new Set();
+  for (const p of normalizeStringArray(rawPersonas)) {
+    personas.add(p);
+  }
+  const parenMatch = String(title || '').match(/\(([^)]+)\)\s*$/);
+  if (parenMatch) {
+    const rawInside = parenMatch[1].trim();
+    for (const token of rawInside.split(/\s*(?:,|&|\band\b|\/)\s*/i)) {
+      const clean = token.replace(/\bExclusive\b/i, '').trim();
+      if (clean) personas.add(clean);
+    }
+  }
+  return Array.from(personas);
+}
+
+function extractRoutesFromMarkdown(md) {
+  if (!md) return [];
+  const routes = new Set();
+  const regex = /`(\/[a-zA-Z0-9_:/*-]+)`/g;
+  let m;
+  while ((m = regex.exec(md)) !== null) {
+    const candidate = m[1];
+    if (!candidate.startsWith('/api/') && !candidate.startsWith('//') && candidate.length <= 48) {
+      routes.add(candidate);
+    }
+  }
+  return Array.from(routes);
+}
+
+function parseDatabaseTables(rawMd, dbPrefix) {
+  const md = stripHtmlCommentsOutsideFences(rawMd);
+  if (!md || /^none\b/i.test(md.trim())) return [];
+  const tables = [];
+  const seen = new Set();
+
+  function register(name, columns) {
+    const clean = String(name || '').replace(/[`"\[\]]/g, '').trim();
+    if (!clean || seen.has(clean.toLowerCase())) return;
+    seen.add(clean.toLowerCase());
+    tables.push({
+      name: clean,
+      prefixMatch: dbPrefix ? clean.startsWith(dbPrefix) : true,
+      columns,
+    });
+  }
+
+  const lines = md.split('\n');
+  let cur = null;
+  const blocks = [];
+  let inFence = false;
+  for (const line of lines) {
+    if (/^\s*(`{3,}|~{3,})/.test(line)) inFence = !inFence;
+    if (!inFence) {
+      const h = line.match(/^#{3,4}\s+(.+?)\s*$/);
+      if (h) {
+        if (cur) blocks.push(cur);
+        cur = { heading: h[1].trim(), lines: [] };
+        continue;
+      }
+    }
+    if (cur) cur.lines.push(line);
+  }
+  if (cur) blocks.push(cur);
+
+  for (const blk of blocks) {
+    const m = blk.heading.match(/`([a-zA-Z0-9_.-]+)`/) || blk.heading.match(/^([a-zA-Z0-9_.-]+)/);
+    const tableName = m ? m[1] : blk.heading;
+    const cols = [];
+    for (const rawLine of blk.lines) {
+      const l = rawLine.trim();
+      const bm = l.match(/^[-*]\s+`([^`]+)`\s*(?:\(([^)]+)\))?\s*(?:[:—–-]\s*(.*))?$/);
+      if (bm) {
+        cols.push({ name: bm[1].trim(), type: (bm[2] || '').trim(), description: (bm[3] || '').trim() });
+      }
+    }
+    if (cols.length > 0) register(tableName, cols);
+  }
+
+  const sqlRegex =
+    /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:[a-zA-Z0-9_"`]+\.)?([a-zA-Z0-9_"`]+)\s*\(([\s\S]*?)\)\s*;/gi;
+  let sm;
+  while ((sm = sqlRegex.exec(md)) !== null) {
+    const tName = sm[1].replace(/["`]/g, '');
+    const cols = [];
+    for (const rawLine of sm[2].split('\n')) {
+      const def = rawLine.split('--')[0].trim().replace(/,\s*$/, '');
+      if (!def || /^(PRIMARY|FOREIGN|UNIQUE|CHECK|CONSTRAINT|INDEX|KEY)\b/i.test(def)) continue;
+      const cm = def.match(/^["`]?([a-zA-Z0-9_]+)["`]?\s+([a-zA-Z0-9_]+(?:\s*\([^)]+\))?)/);
+      if (cm) cols.push({ name: cm[1], type: cm[2], description: '' });
+    }
+    if (cols.length > 0) register(tName, cols);
+  }
+  return tables;
+}
+
+function discoverHostGlue(repoRoot, knownSliceNames) {
+  const candidates = [];
+  const topEntries = fs.existsSync(repoRoot) ? fs.readdirSync(repoRoot, { withFileTypes: true }) : [];
+  const directApp = path.join(repoRoot, 'src', 'App.tsx');
+  if (fs.existsSync(directApp)) candidates.push(directApp);
+
+  for (const e of topEntries) {
+    if (!e.isDirectory() || e.name.startsWith('.') || e.name === 'node_modules' || e.name.startsWith('aquila-')) {
+      continue;
+    }
+    const sitesDir = path.join(repoRoot, e.name, 'sites');
+    if (fs.existsSync(sitesDir)) {
+      for (const site of fs.readdirSync(sitesDir, { withFileTypes: true })) {
+        if (!site.isDirectory()) continue;
+        const appTsx = path.join(sitesDir, site.name, 'src', 'App.tsx');
+        if (fs.existsSync(appTsx)) candidates.push(appTsx);
+      }
+    }
+  }
+
+  if (candidates.length === 0) return null;
+
+  const appPath = candidates[0];
+  const raw = fs.readFileSync(appPath, 'utf8');
+  const routes = new Set();
+  const routeRegex = /path\s*=\s*["']([^"']+)["']/g;
+  let rm;
+  while ((rm = routeRegex.exec(raw)) !== null) {
+    if (rm[1] !== '*') routes.add(rm[1]);
+  }
+
+  const mountedSlices = new Set();
+  const sliceImportRegex = /from\s+['"]@slices\/([a-zA-Z0-9_-]+)['"]/g;
+  let sm;
+  while ((sm = sliceImportRegex.exec(raw)) !== null) {
+    if (knownSliceNames.has(sm[1])) mountedSlices.add(sm[1]);
+  }
+
+  return {
+    appFilePath: path.relative(repoRoot, appPath).replace(/\\/g, '/'),
+    routes: Array.from(routes),
+    mountedSlices: Array.from(mountedSlices),
+  };
+}
+
+export function scanRepository(targetPath) {
+  const repoRoot = path.resolve(targetPath || process.cwd());
+  const slicesDir = path.join(repoRoot, 'aquila-slices');
+  const librariesDir = path.join(repoRoot, 'aquila-libraries');
+  const intentionsFile = path.join(repoRoot, 'aquila-intentions.md');
+  const rulesFile = path.join(repoRoot, 'aquila-rules.md');
+  const queueDir = path.join(repoRoot, 'agentic-development', 'development-queue');
+
+  const diagnostics = [];
+  const pushDiag = (severity, code, entity, message) => {
+    diagnostics.push({ severity, code, entity, message });
+  };
+
+  let stackSummary = '';
+  if (fs.existsSync(rulesFile)) {
+    const rulesParsed = parseMarkdownFile(rulesFile);
+    stackSummary = stripHtmlCommentsOutsideFences(rulesParsed.sections['1. Project Stack Adapter'] || '');
+  }
+
+  const catalogIntentions = new Map();
+  let hasIntentionsCatalog = false;
+  let intentionsVision = '';
+
+  if (fs.existsSync(intentionsFile)) {
+    hasIntentionsCatalog = true;
+    const parsed = parseMarkdownFile(intentionsFile);
+    intentionsVision = stripHtmlCommentsOutsideFences(parsed.sections['Vision & Notes'] || parsed.body);
+    const list = Array.isArray(parsed.frontmatter.intentions) ? parsed.frontmatter.intentions : [];
+    for (const item of list) {
+      if (item && typeof item === 'object' && item.id) {
+        const id = String(item.id).trim();
+        const title = item.title ? String(item.title).trim() : slugToTitle(id);
+        const summary = item.summary ? String(item.summary).trim() : '';
+        catalogIntentions.set(id, {
+          id,
+          title,
+          summary,
+          personas: extractPersonas(title, item.personas),
+          source: 'catalog',
+        });
+      }
+    }
+  }
+
+  const libraries = [];
+  if (fs.existsSync(librariesDir)) {
+    for (const entry of fs
+      .readdirSync(librariesDir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isDirectory()) continue;
+      const libName = entry.name;
+      const libDir = path.join(librariesDir, libName);
+      const primaryMd = path.join(libDir, `aquila-library-${libName}.md`);
+      const planMd = path.join(libDir, `aquila-library-${libName}-plan.md`);
+      if (!fs.existsSync(primaryMd) && !fs.existsSync(planMd)) continue;
+      const mdPath = fs.existsSync(primaryMd) ? primaryMd : planMd;
+      const parsed = parseMarkdownFile(mdPath);
+      const fm = parsed.frontmatter;
+      const libObj = {
+        library: fm.library ? String(fm.library).trim() : libName,
+        folder: libName,
+        filePath: path.relative(repoRoot, mdPath).replace(/\\/g, '/'),
+        summary: fm.summary ? String(fm.summary).trim() : '',
+        scope: fm.scope ? String(fm.scope).trim() : 'universal',
+        libraries: normalizeStringArray(fm.libraries),
+        exports: normalizeStringArray(fm.exports),
+        policy: normalizePolicy(fm.policy),
+        activePlan: fs.existsSync(planMd),
+        purpose: stripHtmlCommentsOutsideFences(parsed.sections['Purpose'] || ''),
+        api: stripHtmlCommentsOutsideFences(parsed.sections['Exposed API & Usage'] || ''),
+        nfr: stripHtmlCommentsOutsideFences(parsed.sections['Non-Functional Requirements'] || ''),
+      };
+      for (const reqH of ['Purpose', 'Exposed API & Usage', 'Non-Functional Requirements']) {
+        if (!(reqH in parsed.sections)) {
+          pushDiag('warning', 'MISSING_HEADING', `library:${libObj.library}`, `Missing mandatory H2 heading "## ${reqH}".`);
+        }
+      }
+      if (libObj.summary.length > 300) {
+        pushDiag('warning', 'SUMMARY_TOO_LONG', `library:${libObj.library}`, `Summary exceeds 300 chars (${libObj.summary.length}).`);
+      }
+      libraries.push(libObj);
+    }
+  }
+
+  const slices = [];
+  const sliceMap = new Map();
+  if (fs.existsSync(slicesDir)) {
+    for (const entry of fs
+      .readdirSync(slicesDir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isDirectory()) continue;
+      const folderName = entry.name;
+      const sliceDir = path.join(slicesDir, folderName);
+      const primaryMd = path.join(sliceDir, `aquila-slice-${folderName}.md`);
+      const planMd = path.join(sliceDir, `aquila-slice-${folderName}-plan.md`);
+      if (!fs.existsSync(primaryMd) && !fs.existsSync(planMd)) continue;
+      const mdPath = fs.existsSync(primaryMd) ? primaryMd : planMd;
+      const parsed = parseMarkdownFile(mdPath);
+      const fm = parsed.frontmatter;
+      const sliceName = fm.slice ? String(fm.slice).trim() : folderName;
+      const rawDbPrefix = fm.db_prefix === undefined ? null : fm.db_prefix;
+      const dbPrefix =
+        rawDbPrefix === null || rawDbPrefix === '' || rawDbPrefix === 'null' ? null : String(rawDbPrefix).trim();
+      const rawParent = fm.parent === undefined ? null : fm.parent;
+      const parent =
+        rawParent === null || rawParent === '' || rawParent === 'null' ? null : String(rawParent).trim();
+      const policy = normalizePolicy(fm.policy);
+
+      const capabilities = [];
+      const capDir = path.join(sliceDir, 'capabilities');
+      if (fs.existsSync(capDir)) {
+        const capFiles = fs.readdirSync(capDir).filter((f) => f.endsWith('.md')).sort();
+        const promotedCaps = new Set(capFiles.filter((f) => !f.endsWith('-plan.md')));
+        for (const capFile of capFiles) {
+          if (capFile.endsWith('-plan.md') && promotedCaps.has(capFile.replace(/-plan\.md$/, '.md'))) continue;
+          const capPath = path.join(capDir, capFile);
+          const cp = parseMarkdownFile(capPath);
+          const cfm = cp.frontmatter;
+          const slug = cfm.capability ? String(cfm.capability).trim() : capFile.replace(/(-plan)?\.md$/, '');
+          const flowAndPayloads = stripHtmlCommentsOutsideFences(cp.sections['Flow & Payloads'] || '');
+          const rulesAndEdgeCases = stripHtmlCommentsOutsideFences(cp.sections['Rules & Edge Cases'] || '');
+          const interfaceAndHostGlue = stripHtmlCommentsOutsideFences(cp.sections['Interface & Host Glue'] || '');
+          const capObj = {
+            capability: slug,
+            title: cfm.title ? String(cfm.title).trim() : slugToTitle(slug),
+            slice: cfm.slice ? String(cfm.slice).trim() : sliceName,
+            summary: cfm.summary ? String(cfm.summary).trim() : '',
+            intentions: normalizeStringArray(cfm.intentions),
+            exports: normalizeStringArray(cfm.exports),
+            calls: normalizeCalls(cfm.calls),
+            isPlanOnly: capFile.endsWith('-plan.md'),
+            filePath: path.relative(repoRoot, capPath).replace(/\\/g, '/'),
+            routes: extractRoutesFromMarkdown(interfaceAndHostGlue),
+            flowAndPayloads,
+            rulesAndEdgeCases,
+            interfaceAndHostGlue,
+          };
+          for (const reqH of ['Flow & Payloads', 'Rules & Edge Cases', 'Interface & Host Glue']) {
+            if (!(reqH in cp.sections)) {
+              pushDiag('warning', 'MISSING_HEADING', `capability:${sliceName}/${slug}`, `Missing mandatory H2 heading "## ${reqH}".`);
+            }
+          }
+          if (capObj.intentions.length === 0) {
+            pushDiag('error', 'MISSING_INTENTIONS', `capability:${sliceName}/${slug}`, 'Capability must declare >= 1 intention.');
+          }
+          if (capObj.slice !== sliceName) {
+            pushDiag('error', 'CAPABILITY_SLICE_MISMATCH', `capability:${sliceName}/${slug}`, `Frontmatter slice "${capObj.slice}" != "${sliceName}".`);
+          }
+          capabilities.push(capObj);
+        }
+      }
+
+      const databaseMarkdown = stripHtmlCommentsOutsideFences(parsed.sections['Database'] || '');
+      const domainMarkdown = stripHtmlCommentsOutsideFences(parsed.sections['Domain & Intent'] || '');
+      const dbTables = parseDatabaseTables(databaseMarkdown, dbPrefix);
+      const sliceRoutes = Array.from(
+        new Set([
+          ...extractRoutesFromMarkdown(domainMarkdown),
+          ...capabilities.flatMap((c) => c.routes),
+        ]),
+      );
+
+      const sliceObj = {
+        slice: sliceName,
+        folder: folderName,
+        filePath: path.relative(repoRoot, mdPath).replace(/\\/g, '/'),
+        summary: fm.summary ? String(fm.summary).trim() : '',
+        parent,
+        children: normalizeStringArray(fm.children),
+        calls: normalizeCalls(fm.calls),
+        libraries: normalizeStringArray(fm.libraries),
+        db_prefix: dbPrefix,
+        policy,
+        activePlan: fs.existsSync(planMd),
+        isPlanOnly: !fs.existsSync(primaryMd) && fs.existsSync(planMd),
+        exports: Array.from(new Set(capabilities.flatMap((c) => c.exports))),
+        routes: sliceRoutes,
+        capabilities,
+        dbTables,
+        domain: domainMarkdown,
+        database: databaseMarkdown,
+        nfr: stripHtmlCommentsOutsideFences(parsed.sections['Non-Functional Requirements'] || ''),
+      };
+
+      for (const reqH of ['Domain & Intent', 'Capabilities', 'Database', 'Non-Functional Requirements']) {
+        if (!(reqH in parsed.sections)) {
+          pushDiag('warning', 'MISSING_HEADING', `slice:${sliceName}`, `Missing mandatory H2 heading "## ${reqH}".`);
+        }
+      }
+      if (!POLICY_PRESETS.includes(policy.preset)) {
+        pushDiag('error', 'INVALID_POLICY_PRESET', `slice:${sliceName}`, `Invalid policy.preset "${policy.preset}".`);
+      }
+      if (dbPrefix !== null && !/^[a-z]{5}_$/.test(dbPrefix)) {
+        pushDiag('error', 'INVALID_DB_PREFIX', `slice:${sliceName}`, `db_prefix "${dbPrefix}" must match ^[a-z]{5}_$.`);
+      }
+      for (const tbl of dbTables) {
+        if (dbPrefix && !tbl.prefixMatch) {
+          pushDiag('warning', 'TABLE_PREFIX_MISMATCH', `slice:${sliceName}`, `Table "${tbl.name}" does not start with "${dbPrefix}".`);
+        }
+      }
+      slices.push(sliceObj);
+      sliceMap.set(sliceName, sliceObj);
+    }
+  }
+
+  const dbPrefixesSeen = new Map();
+  for (const s of slices) {
+    if (s.db_prefix) {
+      if (dbPrefixesSeen.has(s.db_prefix)) {
+        pushDiag('error', 'DUPLICATE_DB_PREFIX', `slice:${s.slice}`, `db_prefix "${s.db_prefix}" also used by "${dbPrefixesSeen.get(s.db_prefix)}".`);
+      } else {
+        dbPrefixesSeen.set(s.db_prefix, s.slice);
+      }
+    }
+    if (s.parent !== null) {
+      const p = sliceMap.get(s.parent);
+      if (!p) pushDiag('error', 'MISSING_PARENT', `slice:${s.slice}`, `Parent "${s.parent}" does not exist.`);
+      else if (!p.children.includes(s.slice)) {
+        pushDiag('error', 'ASYMMETRIC_PARENT_CHILD', `slice:${s.slice}`, `Parent "${s.parent}" does not list "${s.slice}" in children.`);
+      }
+    }
+    for (const ch of s.children) {
+      const c = sliceMap.get(ch);
+      if (!c) pushDiag('error', 'MISSING_CHILD', `slice:${s.slice}`, `Child "${ch}" does not exist.`);
+      else if (c.parent !== s.slice) {
+        pushDiag('error', 'ASYMMETRIC_PARENT_CHILD', `slice:${s.slice}`, `Child "${ch}" declares parent "${c.parent}".`);
+      }
+    }
+    for (const call of s.calls) {
+      const target = sliceMap.get(call.slice);
+      if (call.slice === s.slice) {
+        pushDiag('error', 'SELF_CALL', `slice:${s.slice}`, 'Slice cannot call itself.');
+      } else if (!target) {
+        pushDiag('error', 'MISSING_CALL_TARGET', `slice:${s.slice}`, `Calls unknown slice "${call.slice}".`);
+      } else if (call.slice !== s.parent && !s.children.includes(call.slice) && target.parent !== s.parent) {
+        pushDiag('error', 'COUSIN_CALL_VIOLATION', `slice:${s.slice}`, `Illegal cousin call to "${call.slice}".`);
+      } else if (target.exports.length > 0) {
+        const exp = new Set(target.exports);
+        for (const sym of call.symbols) {
+          if (!exp.has(sym)) {
+            pushDiag('error', 'UNKNOWN_IMPORTED_SYMBOL', `slice:${s.slice}`, `Symbol "${sym}" is not exported by "${call.slice}".`);
+          }
+        }
+      }
+    }
+  }
+
+  const intentionsMap = new Map();
+  for (const [id, entry] of catalogIntentions.entries()) {
+    intentionsMap.set(id, { ...entry, enablingSlices: [], enablingSliceNames: [] });
+  }
+  for (const s of slices) {
+    for (const cap of s.capabilities) {
+      for (const intSlug of cap.intentions) {
+        if (!intentionsMap.has(intSlug)) {
+          if (hasIntentionsCatalog) {
+            pushDiag('warning', 'UNCATALOGUED_INTENTION', `capability:${s.slice}/${cap.capability}`, `Intention "${intSlug}" not in aquila-intentions.md.`);
+          }
+          const derivedTitle = slugToTitle(intSlug);
+          intentionsMap.set(intSlug, {
+            id: intSlug,
+            title: derivedTitle,
+            summary: 'Derived from capability frontmatter.',
+            personas: extractPersonas(derivedTitle, []),
+            source: 'derived',
+            enablingSlices: [],
+            enablingSliceNames: [],
+          });
+        }
+        const entry = intentionsMap.get(intSlug);
+        entry.enablingSlices.push(`${s.slice}/${cap.capability}`);
+        if (!entry.enablingSliceNames.includes(s.slice)) {
+          entry.enablingSliceNames.push(s.slice);
+        }
+      }
+    }
+  }
+
+  const queueItems = [];
+  if (fs.existsSync(queueDir)) {
+    for (const status of ['in-progress', 'human-in-the-loop', 'queue', 'completed']) {
+      const sub = path.join(queueDir, status);
+      if (!fs.existsSync(sub)) continue;
+      for (const f of fs
+        .readdirSync(sub)
+        .filter((n) => n.endsWith('.md') && n.toLowerCase() !== 'readme.md')
+        .sort()) {
+        const fp = path.join(sub, f);
+        const parsed = parseMarkdownFile(fp);
+        const h1 = parsed.raw.match(/^#\s+(?:Work Order:\s*)?(.+)$/m);
+        const dep = (parsed.raw.match(/^-\s*\*\*Depends On:\*\*\s*(.+)$/im)?.[1] || 'none').replace(/`/g, '').trim();
+        const targetSlicesRaw = (parsed.raw.match(/^-\s*\*\*Target Slices:\*\*\s*(.+)$/im)?.[1] || 'none')
+          .replace(/`/g, '')
+          .trim();
+        const targetLibsRaw = (parsed.raw.match(/^-\s*\*\*Target Libraries:\*\*\s*(.+)$/im)?.[1] || 'none')
+          .replace(/`/g, '')
+          .trim();
+        const parseCsvTargets = (s) =>
+          /^none$/i.test(s)
+            ? []
+            : s
+                .split(',')
+                .map((x) => x.replace(/\(.*?\)/g, '').trim())
+                .filter(Boolean);
+
+        queueItems.push({
+          id: f.replace(/\.md$/i, ''),
+          fileName: f,
+          filePath: path.relative(repoRoot, fp).replace(/\\/g, '/'),
+          status,
+          title: h1 ? h1[1].trim() : f,
+          dependsOn: /^none$/i.test(dep) ? null : dep,
+          targetSlices: parseCsvTargets(targetSlicesRaw),
+          targetLibraries: parseCsvTargets(targetLibsRaw),
+          summarySection: stripHtmlCommentsOutsideFences(
+            parsed.sections['1. Objective & Product Intentions'] ||
+              parsed.sections['1. Objective'] ||
+              parsed.sections['__preamble__'] ||
+              '',
+          ).slice(0, 1200),
+        });
+      }
+    }
+  }
+
+  const hostGlue = discoverHostGlue(repoRoot, new Set(slices.map((s) => s.slice)));
+  const errors = diagnostics.filter((d) => d.severity === 'error').length;
+  const warnings = diagnostics.filter((d) => d.severity === 'warning').length;
+
+  return {
+    meta: {
+      aquilaVersion: AQUILA_VERSION,
+      repoName: path.basename(repoRoot),
+      scannedRoot: repoRoot,
+      generatedAt: new Date().toISOString(),
+      intentionsVision,
+      stackSummary,
+      stats: {
+        intentions: intentionsMap.size,
+        slices: slices.length,
+        libraries: libraries.length,
+        capabilities: slices.reduce((acc, s) => acc + s.capabilities.length, 0),
+        dbTables: slices.reduce((acc, s) => acc + s.dbTables.length, 0),
+        workOrders: queueItems.length,
+        errors,
+        warnings,
+      },
+    },
+    hostGlue,
+    intentions: Array.from(intentionsMap.values()),
+    slices,
+    libraries,
+    queueItems,
+    diagnostics,
+  };
+}
