@@ -1,7 +1,7 @@
 {
   "name": "aquila-command-center",
-  "version": "0.2.0",
-  "description": "Standalone Aquila 0.2.20261125 React Command Center (CTO Topology Dashboard, CPO Intentions & Queue Dashboard, Governance Atlas & Diagram Plugin API).",
+  "version": "0.3.0",
+  "description": "Standalone Aquila 0.3.20261129 React Command Center (CTO Topology Dashboard, CPO Intentions & Queue Dashboard, Governance Atlas & Diagram Plugin API).",
   "license": "MIT",
   "repository": {
     "type": "git",

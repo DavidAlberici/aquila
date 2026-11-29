@@ -77,7 +77,6 @@ export interface AquilaIntention {
   id: string;
   title: string;
   summary: string;
-  personas: string[];
   source: 'catalog' | 'derived' | string;
   enablingSlices: string[];
   enablingSliceNames: string[];

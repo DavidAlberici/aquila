@@ -1,5 +1,5 @@
 /**
- * Aquila 0.2.20261125 Zero-Dependency Repository Scanner & Governance Linter
+ * Aquila 0.3.20261129 Zero-Dependency Repository Scanner & Governance Linter
  *
  * Pure Node ESM module with zero external dependencies so it can run standalone
  * in CI, inside Vite dev middleware, or via the CLI generator.
@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const AQUILA_VERSION = '0.2.20261125';
+export const AQUILA_VERSION = '0.3.20261129';
 export const POLICY_PRESETS = ['fully-automated', 'migration-gated', 'plan-gated', 'locked'];
 
 function stripInlineComment(line) {
@@ -433,22 +433,6 @@ function normalizePolicy(val) {
   return { preset: rawPreset, instructions: normalizeStringArray(val.instructions) };
 }
 
-function extractPersonas(title, rawPersonas) {
-  const personas = new Set();
-  for (const p of normalizeStringArray(rawPersonas)) {
-    personas.add(p);
-  }
-  const parenMatch = String(title || '').match(/\(([^)]+)\)\s*$/);
-  if (parenMatch) {
-    const rawInside = parenMatch[1].trim();
-    for (const token of rawInside.split(/\s*(?:,|&|\band\b|\/)\s*/i)) {
-      const clean = token.replace(/\bExclusive\b/i, '').trim();
-      if (clean) personas.add(clean);
-    }
-  }
-  return Array.from(personas);
-}
-
 function extractRoutesFromMarkdown(md) {
   if (!md) return [];
   const routes = new Set();
@@ -611,7 +595,6 @@ export function scanRepository(targetPath) {
           id,
           title,
           summary,
-          personas: extractPersonas(title, item.personas),
           source: 'catalog',
         });
       }
@@ -837,7 +820,6 @@ export function scanRepository(targetPath) {
             id: intSlug,
             title: derivedTitle,
             summary: 'Derived from capability frontmatter.',
-            personas: extractPersonas(derivedTitle, []),
             source: 'derived',
             enablingSlices: [],
             enablingSliceNames: [],

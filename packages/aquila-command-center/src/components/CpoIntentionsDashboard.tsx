@@ -15,18 +15,9 @@ export const CpoIntentionsDashboard: React.FC<Props> = ({
   onSelectIntention,
   onNavigateToSlice,
 }) => {
-  const [selectedPersona, setSelectedPersona] = useState<string>('All');
   const [selectedWorkOrderId, setSelectedWorkOrderId] = useState<string | null>(
     model.queueItems[0]?.id ?? null,
   );
-
-  const personas = useMemo(() => {
-    const set = new Set<string>();
-    for (const item of model.intentions) {
-      for (const p of item.personas) set.add(p);
-    }
-    return ['All', ...Array.from(set)];
-  }, [model.intentions]);
 
   const activeIntention = useMemo(() => {
     if (selectedIntentionId) {
@@ -56,7 +47,7 @@ export const CpoIntentionsDashboard: React.FC<Props> = ({
 
   return (
     <div className="aq-split">
-      {/* LEFT: Persona Filter, Visual Value Traceability SVG & Intentions Catalog */}
+      {/* LEFT: Visual Value Traceability SVG & Intentions Catalog */}
       <div className="aq-panel" style={{ padding: 16 }}>
         <div
           style={{
@@ -76,25 +67,6 @@ export const CpoIntentionsDashboard: React.FC<Props> = ({
               Maps catalogued product intentions (<code>aquila-intentions.md</code>) to live capabilities and slices
             </div>
           </div>
-
-          {personas.length > 1 && (
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              {personas.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  className={`aq-btn ${selectedPersona === p ? 'active' : ''}`}
-                  onClick={() => {
-                    setSelectedPersona(p);
-                    const first = model.intentions.find((i) => p === 'All' || i.personas.includes(p));
-                    if (first) onSelectIntention(first.id);
-                  }}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Visual Traceability Graph for Active Intention */}
@@ -164,7 +136,7 @@ export const CpoIntentionsDashboard: React.FC<Props> = ({
                     {activeIntention.id.slice(0, 26)}
                   </text>
                   <text x={22} y={traceSvgHeight / 2 + 14} fill="var(--muted)" fontSize={11}>
-                    {activeIntention.personas.join(', ') || 'All Actors'}
+                    {`${traceCaps.length} cap · ${traceSlices.length} slice${traceSlices.length === 1 ? '' : 's'}`}
                   </text>
                 </g>
 
@@ -259,7 +231,6 @@ export const CpoIntentionsDashboard: React.FC<Props> = ({
           }}
         >
           {model.intentions.map((item, idx) => {
-            const matches = selectedPersona === 'All' || item.personas.includes(selectedPersona);
             const isSel = activeIntention?.id === item.id;
             const code = `I-${String(idx + 1).padStart(2, '0')}`;
             return (
@@ -274,7 +245,6 @@ export const CpoIntentionsDashboard: React.FC<Props> = ({
                   borderRadius: 7,
                   padding: '9px 11px',
                   cursor: 'pointer',
-                  opacity: matches ? 1 : 0.3,
                   transition: 'all 140ms ease',
                 }}
               >

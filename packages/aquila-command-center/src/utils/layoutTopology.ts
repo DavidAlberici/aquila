@@ -35,7 +35,7 @@ export interface TopologyLayout {
 }
 
 /**
- * Generic DAG / architectural-tier layout engine for any Aquila v0.2 repository.
+ * Generic DAG / architectural-tier layout engine for any Aquila repository.
  * Classifies slices purely by call-graph topology (in-degree, dependency depth,
  * and stateless vs stateful persistence) with zero project-specific hardcoding.
  */

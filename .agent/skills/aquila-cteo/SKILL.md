@@ -1,7 +1,7 @@
 ---
 name: aquila-cteo
 description: >-
-  Reusable autonomous Aquila CTEO executor skill (`0.2.20261125`). Invoked on a
+  Reusable autonomous Aquila CTEO executor skill (`0.3.20261129`). Invoked on a
   cron schedule to claim one runnable work order from `queue/` into `in-progress/`,
   lock via `-plan.md` on `dev`, run `slice-agent` / `library-agent` builds and
   host glue inside the isolated `<repo-cteo>` git worktree (maintaining valid
@@ -24,7 +24,7 @@ description: >-
    - Pick the first runnable item `<file>.md` (or exit if none).
 3. **Claim & Lock on `dev`:**
    - Move `queue/<file>.md` -> `in-progress/<file>.md` in `<repo>`.
-   - If `Resume Branch: none`, write target `-plan.md` files on `dev` in `<repo>` using the strict `0.2` YAML frontmatter + mandatory H2 Markdown skeleton (no prose metadata bullets). Commit only those `.md` paths on `dev`.
+   - If `Resume Branch: none`, write target `-plan.md` files on `dev` in `<repo>` using the strict YAML frontmatter + mandatory H2 Markdown skeleton (no prose metadata bullets). Commit only those `.md` paths on `dev`.
    - Read frontmatter `policy.preset` (default `fully-automated` if omitted) and `policy.instructions`. If any target box is `locked` or `plan-gated` without explicit approval in `## 4. Human Decisions / Approvals Log`, route to Step 6B (`[APPROVAL_NEEDED]`).
 4. **Checkout Feature Branch in `<repo-cteo>`:**
    - Fresh: `git -C <repo-cteo> checkout -B feat/aquila-<id> dev`
