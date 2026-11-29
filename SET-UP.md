@@ -1,4 +1,4 @@
-# Aquila Setup Guide (`0.2.20261125`)
+# Aquila Setup Guide (`0.3.20261129`)
 
 > **One-Prompt Agent Setup:** Paste this into any coding agent inside your target repository:
 >
@@ -8,7 +8,7 @@
 >
 > *(If you are an AI coding agent executing this file, complete Steps 1–5 in order in the target repository. Infer stack details from the repo where possible, and ask the user only for values that cannot be determined.)*
 
-This guide sets up **Aquila `0.2.20261125`** for **greenfield repositories** with the asynchronous **CTO (planner) → CTEO (background executor)** pipeline and the interactive **CPO / CTO slice map**.
+This guide sets up **Aquila `0.3.20261129`** for **greenfield repositories** with the asynchronous **CTO (planner) → CTEO (background executor)** pipeline and the interactive **Aquila Command Center** (`aquila-map.html`).
 
 > **Existing / Legacy Repositories (Optional):** Do **not** build or maintain an external file index for legacy code. Instead, run a single one-time pass to mark legacy files (or treat all unmarked files outside `aquila-slices/` and `aquila-libraries/` as pre-Aquila legacy), list legacy folders under `Legacy Folders` in `aquila-rules.md`, and grow new features inside Aquila boxes (Strangler-Fig style) without importing internal legacy files.
 
@@ -29,16 +29,16 @@ mkdir -p aquila-slices \
 
 *(Add `.gitkeep` files inside empty directories if committing them on a fresh greenfield repo.)*
 
-**Optional (recommended for the CPO Screen):** Copy `versions/0.2.20261125/templates/aquila-intentions-template.md` from `aquila-first` to `<repo>/aquila-intentions.md` to declare top-level product intentions.
+**Optional (recommended for the CPO Screen):** Copy `protocol/templates/aquila-intentions-template.md` from `aquila-first` to `<repo>/aquila-intentions.md` to declare top-level product intentions.
 
 ---
 
 ## Step 2 — Install Rules, Agent Instructions & Skills
 
-From `aquila-first/versions/0.2.20261125/`, install the v0.2 contract and skills into `<repo>`:
+From `aquila-first/protocol/`, install the Aquila contract and skills into `<repo>`:
 
 1. **Install `aquila-rules.md`:**
-   - Copy `versions/0.2.20261125/aquila-rules-repo-lite.md` → `<repo>/aquila-rules.md`.
+   - Copy `protocol/aquila-rules-repo-lite.md` → `<repo>/aquila-rules.md`.
    - Fill out **`## 1. Project Stack Adapter`** in `<repo>/aquila-rules.md`:
      - **Stack & DB:** framework, language, and database (e.g., `Next.js App Router TypeScript monolith; PostgreSQL`).
      - **Worktrees:** absolute path to `<repo>` (`dev` branch) and `<repo-cteo>` (isolated CTEO worktree from Step 3).
@@ -48,10 +48,10 @@ From `aquila-first/versions/0.2.20261125/`, install the v0.2 contract and skills
      - **Migrations & Tests:** migration command + targeted test command (e.g., `npx jest <target_folder>`).
      - **Legacy Folders:** `none` for greenfield (or list legacy paths for existing repos).
 2. **Add the Agent Instructions Snippet:**
-   - Append the markdown block from `versions/0.2.20261125/AGENTS-snippet.md` to `<repo>/AGENTS.md` (and `<repo>/CLAUDE.md` if using Claude Code).
+   - Append the markdown block from `protocol/AGENTS-snippet.md` to `<repo>/AGENTS.md` (and `<repo>/CLAUDE.md` if using Claude Code).
 3. **Copy the CTO & CTEO Skills:**
-   - Copy `versions/0.2.20261125/skills/aquila-cto/` → `<repo>/.agent/skills/aquila-cto/`.
-   - Copy `versions/0.2.20261125/skills/aquila-cteo/` → `<repo>/.agent/skills/aquila-cteo/`.
+   - Copy `protocol/skills/aquila-cto/` → `<repo>/.agent/skills/aquila-cto/`.
+   - Copy `protocol/skills/aquila-cteo/` → `<repo>/.agent/skills/aquila-cteo/`.
 4. **Commit on `dev`:**
    - Ensure the `dev` branch exists (`git checkout -b dev` if new), then commit the directories, `aquila-rules.md`, `AGENTS.md`/`CLAUDE.md`, `.agent/skills/`, and optional `aquila-intentions.md`.
 
@@ -89,20 +89,25 @@ On each tick, `aquila-cteo` enforces a single-worker lock (`in-progress/`), crea
 
 ---
 
-## Step 5 — Generate & View the Interactive CPO / CTO Slice Map (`aquila-map.html`)
+## Step 5 — Generate & View the Interactive Aquila Command Center (`aquila-map.html`)
 
-Generate a self-contained, offline-ready HTML visualizer from your repository's Aquila contracts using the zero-dependency Node.js scanner in `aquila-first` (requires Node.js, no `npm install`):
+Generate a self-contained, offline-ready HTML dashboard (or launch the live dev server / linter) from your repository's Aquila contracts using `packages/aquila-command-center/`:
 
 ```bash
-node <path/to/aquila-first>/agentic-development/temporal/visualizer-poc/scan.mjs <path/to/repo> --out <path/to/aquila-map.html>
+# One-time install inside aquila-command-center:
+npm --prefix <path/to/aquila-first>/packages/aquila-command-center install
+
+# Generate offline single-file aquila-map.html:
+node <path/to/aquila-first>/packages/aquila-command-center/bin/aquila-command-center.mjs <path/to/repo> --out <path/to/aquila-map.html>
+
+# Or run the live dev server (--dev) / zero-dependency governance linter (--lint):
+node <path/to/aquila-first>/packages/aquila-command-center/bin/aquila-command-center.mjs <path/to/repo> --lint
 ```
 
-*(You can pass either the repo root or its `aquila-slices/` directory. If `--out` is omitted, it writes `aquila-map.html` inside `visualizer-poc/`.)*
-
 Open `aquila-map.html` directly in any browser (`file://`, no local server required) to explore:
-- **CPO Screen (Intentions):** Black-box product intentions, enabling slices & capabilities, and cross-slice collaboration.
-- **CTO Screen — Slice Map:** Miro-lite pan/zoom/drag canvas starting at root slices, parent/child/sibling arrows with imported symbols, **Zoom In**, **See Internals**, and **Tech Specs**.
-- **CTO Screen — Internals, Tech Specs & Governance:** Capabilities, child slices, per-slice `policy`, DB tables/columns (`<5-char>_`), Non-Functional Requirements, Aquila Libraries drawer, Quick Search (`Ctrl+K`), and the v0.2 Architecture Governance Linter.
+- **CTO Topology Dashboard:** Automatic architectural-tier SVG DAG of Host Glue, Vertical Slices, and Horizontal Libraries with animated dependency edges, search/filter, Dark/Light theme, and contract/capability/DB inspector.
+- **CPO Intentions & Queue Dashboard:** Product intentions (`aquila-intentions.md`), interactive `Intention → Capability → Slice` traceability SVG, and `CTO → CTEO` execution queue explorer.
+- **Governance & DB Atlas + Plugins:** Live Aquila `0.3.20261129` governance linter diagnostics, isolated `<5-char>_` DB ownership atlas, and optional `AquilaDiagramPlugin` tabs.
 
 ---
 
@@ -110,7 +115,7 @@ Open `aquila-map.html` directly in any browser (`file://`, no local server requi
 
 - [ ] `aquila-slices/`, `aquila-libraries/`, and all 4 `agentic-development/development-queue/` subfolders exist on `dev`.
 - [ ] `<repo>/aquila-rules.md` exists with `## 1. Project Stack Adapter` filled out.
-- [ ] `AGENTS.md` (and `CLAUDE.md` if applicable) includes the Aquila `0.2.20261125` snippet, and `.agent/skills/{aquila-cto,aquila-cteo}/SKILL.md` are installed.
+- [ ] `AGENTS.md` (and `CLAUDE.md` if applicable) includes the Aquila `0.3.20261129` snippet, and `.agent/skills/{aquila-cto,aquila-cteo}/SKILL.md` are installed.
 - [ ] `<repo-cteo>` git worktree is created and can run tests/migrations.
 - [ ] Background schedule for `aquila-cteo` is active and polling `agentic-development/development-queue/queue/`.
-- [ ] `aquila-map.html` generates cleanly via `scan.mjs` and opens in the browser.
+- [ ] `aquila-map.html` generates cleanly via `aquila-command-center.mjs` and opens in the browser.

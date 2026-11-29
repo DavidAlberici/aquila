@@ -1,7 +1,7 @@
 ---
 name: aquila-cto
 description: >-
-  Reusable interactive Aquila CTO planner skill (`0.2.20261125`). Reads optional
+  Reusable interactive Aquila CTO planner skill (`0.3.20261129`). Reads optional
   `aquila-intentions.md`, YAML frontmatter + mandatory Markdown specs top-down,
   and `development-queue/` state; designs intention-aligned slice/library/glue
   changes with the human; unblocks `human-in-the-loop/` items; and writes work
