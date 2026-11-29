@@ -2,7 +2,7 @@
 intentions:
   - id: explore-product-intentions
     title: "Explore Product Intentions (CPO Screen)"
-    summary: "Allow product owners and developers to view the software as a black box of high-level user intentions and trace which slices and capabilities enable each outcome."
+    summary: "Allow product owners and developers to explore high-level user intentions from an external product perspective and see clearly which features and slices deliver each outcome."
   - id: navigate-architecture-and-governance
     title: "Navigate Architecture & Governance (CTO Slice Map)"
     summary: "Provide a clean, minimalist Miro-lite canvas to pan, zoom, drag slice boxes, drill down into parent/child families, and inspect capabilities, DB schemas, NFRs, and AI governance policies."
