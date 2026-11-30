@@ -1,7 +1,7 @@
 ---
 name: aquila-cteo
 description: >-
-  Reusable autonomous Aquila CTEO executor skill (`0.3.20261129`). Invoked on a
+  Reusable autonomous Aquila CTEO executor skill (`0.4.20261130`). Invoked on a
   cron schedule to claim one runnable work order from `queue/` into `in-progress/`,
   lock via `-plan.md` on `dev`, run `slice-agent` / `library-agent` builds and
   host glue inside the isolated `<repo-cteo>` git worktree (maintaining valid
@@ -36,7 +36,7 @@ description: >-
      3. Code + `@aquila-*` headers + strict `index.ts` -> commit.
      4. Unit tests -> **loop back to code/temporal SQL until 100% green** -> commit.
      5. Slice DB integration tests (mocking external emails/webhooks/APIs) -> **loop back to code until 100% green** -> commit.
-     6. Promote `-plan.md` to `.md` — verify valid YAML frontmatter (`summary` <= 300 chars, bare `snake_case` `parent`/`children`/`libraries`, family-only `calls` matching actual imports, `exports` matching `index.ts`, `1..many` capability `intentions`, valid `db_prefix`, `policy`) and mandatory H2 headings (`## Domain & Intent`, `## Capabilities`, `## Database`, `## Non-Functional Requirements` on slices; `## Flow & Payloads`, `## Rules & Edge Cases`, `## Interface & Host Glue` on capabilities; `## Purpose`, `## Exposed API & Usage`, `## Non-Functional Requirements` on libraries) -> commit.
+     6. Promote `-plan.md` to `.md` — verify valid YAML frontmatter (`summary` <= 300 chars, bare `snake_case` `parent`/`children`/`libraries`, family-only `calls` matching actual imports, `exports` matching `index.ts`, `1..many` capability `purposes` matching `aquila-purposes.md` leaves or `own_capabilities: true` parents when present, valid `db_prefix`, `policy`) and mandatory H2 headings (`## Domain & Intent`, `## Capabilities`, `## Database`, `## Non-Functional Requirements` on slices; `## Flow & Payloads`, `## Rules & Edge Cases`, `## Interface & Host Glue` on capabilities; `## Purpose`, `## Exposed API & Usage`, `## Non-Functional Requirements` on libraries) -> commit.
      7. Roll back temporal `.sql` in dev DB, delete temporal `.sql`, create & run official migration + ORM pull, and **re-run all slice tests until 100% green** -> commit.
    - Require structured subagent reports; message/re-invoke subagents (`Model: "flash"`) to remediate recoverable test/compile errors, routing to Step 6B (`human-in-the-loop/`) ONLY on `AWAITING_HUMAN_APPROVAL` gates or unresolvable blockers.
    - Wire host `app/` glue in `<repo-cteo>`, verify compile, and commit.

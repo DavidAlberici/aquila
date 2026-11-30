@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aquila Command Center CLI (`0.3.20261129`)
+ * Aquila Command Center CLI (`0.4.20261130`)
  *
  * Modes:
  *   1. Update static React SPA HTML (auto-builds SPA template if missing or stale):
@@ -120,7 +120,7 @@ async function main() {
       console.log(`Aquila Lint (v${model.meta.aquilaVersion}): ${st.errors === 0 ? 'PASS' : 'FAIL'}`);
       console.log(`  Scanned:  ${model.meta.scannedRoot}`);
       console.log(
-        `  Entities: ${st.intentions} intentions | ${st.slices} slices | ${st.capabilities} capabilities | ${st.libraries} libraries | ${st.workOrders} work orders`,
+        `  Entities: ${st.purposes} purposes | ${st.slices} slices | ${st.capabilities} capabilities | ${st.libraries} libraries | ${st.workOrders} work orders`,
       );
       console.log(`  Results:  ${st.errors} error(s), ${st.warnings} warning(s)`);
       for (const d of model.diagnostics) {
@@ -157,7 +157,7 @@ async function main() {
   const resolvedOut = path.resolve(targetDir, outPath || 'aquila-map.html');
   fs.writeFileSync(resolvedOut, finalHtml, 'utf8');
   console.log(
-    `Aquila Command Center generated at ${resolvedOut} (${model.meta.stats.slices} slices, ${model.meta.stats.libraries} libraries, ${model.meta.stats.intentions} intentions, ${model.meta.stats.errors} lint errors).`,
+    `Aquila Command Center generated at ${resolvedOut} (${model.meta.stats.slices} slices, ${model.meta.stats.libraries} libraries, ${model.meta.stats.purposes} purposes, ${model.meta.stats.errors} lint errors).`,
   );
 }
 

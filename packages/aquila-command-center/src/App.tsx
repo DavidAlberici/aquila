@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CpoIntentionsDashboard } from './components/CpoIntentionsDashboard';
+import { CpoPurposesDashboard } from './components/CpoPurposesDashboard';
 import { CtoTopologyDashboard } from './components/CtoTopologyDashboard';
 import { GovernanceAtlasView } from './components/GovernanceAtlasView';
 import { resolveActivePlugins } from './plugins/registry';
@@ -13,7 +13,7 @@ export const App: React.FC = () => {
 
   const [activeScreen, setActiveScreen] = useState<string>('cto');
   const [selectedTopologyNode, setSelectedTopologyNode] = useState<string | null>(null);
-  const [selectedIntentionId, setSelectedIntentionId] = useState<string | null>(null);
+  const [selectedPurposeId, setSelectedPurposeId] = useState<string | null>(null);
 
   const isDevLiveMode = useMemo(
     () => typeof window !== 'undefined' && window.location.protocol.startsWith('http'),
@@ -65,8 +65,8 @@ export const App: React.FC = () => {
     setActiveScreen('cto');
   }, []);
 
-  const handleNavigateToIntention = useCallback((intentionId: string) => {
-    setSelectedIntentionId(intentionId);
+  const handleNavigateToPurpose = useCallback((purposeId: string) => {
+    setSelectedPurposeId(purposeId);
     setActiveScreen('cpo');
   }, []);
 
@@ -133,7 +133,7 @@ export const App: React.FC = () => {
             onClick={() => setActiveScreen('cpo')}
           >
             CPO Dashboard
-            <span className="aq-tab-badge">{st.intentions}</span>
+            <span className="aq-tab-badge">{st.purposes}</span>
           </button>
 
           {activePlugins.map((plugin) => {
@@ -189,8 +189,8 @@ export const App: React.FC = () => {
         {/* Compact KPI Telemetry Strip */}
         <section className="aq-kpi-strip">
           <div className="aq-kpi">
-            <span className="aq-kpi-lbl">Product Intentions</span>
-            <span className="aq-kpi-val mono">{st.intentions}</span>
+            <span className="aq-kpi-lbl">Product Purposes</span>
+            <span className="aq-kpi-val mono">{st.purposes}</span>
           </div>
           <div className="aq-kpi">
             <span className="aq-kpi-lbl">Vertical Slices</span>
@@ -229,15 +229,15 @@ export const App: React.FC = () => {
             model={model}
             selectedNodeId={selectedTopologyNode}
             onSelectNode={setSelectedTopologyNode}
-            onSelectIntention={handleNavigateToIntention}
+            onSelectPurpose={handleNavigateToPurpose}
           />
         )}
 
         {activeScreen === 'cpo' && (
-          <CpoIntentionsDashboard
+          <CpoPurposesDashboard
             model={model}
-            selectedIntentionId={selectedIntentionId}
-            onSelectIntention={setSelectedIntentionId}
+            selectedPurposeId={selectedPurposeId}
+            onSelectPurpose={setSelectedPurposeId}
             onNavigateToSlice={handleNavigateToSlice}
           />
         )}
@@ -251,7 +251,7 @@ export const App: React.FC = () => {
             model={model}
             theme={theme}
             onNavigateToSlice={handleNavigateToSlice}
-            onNavigateToIntention={handleNavigateToIntention}
+            onNavigateToPurpose={handleNavigateToPurpose}
           />
         )}
       </main>

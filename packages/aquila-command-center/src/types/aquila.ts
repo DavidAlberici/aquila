@@ -25,7 +25,7 @@ export interface AquilaCapability {
   title: string;
   slice: string;
   summary: string;
-  intentions: string[];
+  purposes: string[];
   exports: string[];
   calls: AquilaCallRef[];
   isPlanOnly: boolean;
@@ -73,12 +73,19 @@ export interface AquilaLibrary {
   nfr: string;
 }
 
-export interface AquilaIntention {
+export interface AquilaPurpose {
   id: string;
+  code: string;
   title: string;
   summary: string;
+  parent: string | null;
+  children: string[];
+  depth: number;
+  ancestors: string[];
+  own_capabilities: boolean;
   source: 'catalog' | 'derived' | string;
-  enablingSlices: string[];
+  directCapabilities: string[];
+  enablingCapabilities: string[];
   enablingSliceNames: string[];
 }
 
@@ -113,10 +120,11 @@ export interface AquilaModel {
     repoName: string;
     scannedRoot: string;
     generatedAt: string;
-    intentionsVision: string;
+    purposesVision: string;
+    defaultOwnCapabilities: boolean;
     stackSummary: string;
     stats: {
-      intentions: number;
+      purposes: number;
       slices: number;
       libraries: number;
       capabilities: number;
@@ -127,7 +135,7 @@ export interface AquilaModel {
     };
   };
   hostGlue: AquilaHostGlue | null;
-  intentions: AquilaIntention[];
+  purposes: AquilaPurpose[];
   slices: AquilaSlice[];
   libraries: AquilaLibrary[];
   queueItems: AquilaQueueItem[];

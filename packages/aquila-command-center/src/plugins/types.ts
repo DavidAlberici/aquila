@@ -5,7 +5,7 @@ export interface AquilaPluginContext {
   model: AquilaModel;
   theme: 'dark' | 'light';
   onNavigateToSlice: (sliceName: string) => void;
-  onNavigateToIntention: (intentionId: string) => void;
+  onNavigateToPurpose: (purposeId: string) => void;
 }
 
 export interface AquilaDiagramPlugin {

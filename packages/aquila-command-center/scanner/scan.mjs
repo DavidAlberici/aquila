@@ -1,5 +1,5 @@
 /**
- * Aquila 0.3.20261129 Zero-Dependency Repository Scanner & Governance Linter
+ * Aquila 0.4.20261130 Zero-Dependency Repository Scanner & Governance Linter
  *
  * Pure Node ESM module with zero external dependencies so it can run standalone
  * in CI, inside Vite dev middleware, or via the CLI generator.
@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const AQUILA_VERSION = '0.3.20261129';
+export const AQUILA_VERSION = '0.4.20261130';
 export const POLICY_PRESETS = ['fully-automated', 'migration-gated', 'plan-gated', 'locked'];
 
 function stripInlineComment(line) {
@@ -562,7 +562,8 @@ export function scanRepository(targetPath) {
   const repoRoot = path.resolve(targetPath || process.cwd());
   const slicesDir = path.join(repoRoot, 'aquila-slices');
   const librariesDir = path.join(repoRoot, 'aquila-libraries');
-  const intentionsFile = path.join(repoRoot, 'aquila-intentions.md');
+  const purposesFile = path.join(repoRoot, 'aquila-purposes.md');
+  const legacyIntentionsFile = path.join(repoRoot, 'aquila-intentions.md');
   const rulesFile = path.join(repoRoot, 'aquila-rules.md');
   const queueDir = path.join(repoRoot, 'agentic-development', 'development-queue');
 
@@ -577,28 +578,116 @@ export function scanRepository(targetPath) {
     stackSummary = stripHtmlCommentsOutsideFences(rulesParsed.sections['1. Project Stack Adapter'] || '');
   }
 
-  const catalogIntentions = new Map();
-  let hasIntentionsCatalog = false;
-  let intentionsVision = '';
+  const catalogPurposes = new Map();
+  let hasPurposesCatalog = false;
+  let purposesVision = '';
+  let defaultOwnCapabilities = false;
 
-  if (fs.existsSync(intentionsFile)) {
-    hasIntentionsCatalog = true;
-    const parsed = parseMarkdownFile(intentionsFile);
-    intentionsVision = stripHtmlCommentsOutsideFences(parsed.sections['Vision & Notes'] || parsed.body);
-    const list = Array.isArray(parsed.frontmatter.intentions) ? parsed.frontmatter.intentions : [];
-    for (const item of list) {
-      if (item && typeof item === 'object' && item.id) {
+  const activeCatalogPath = fs.existsSync(purposesFile)
+    ? purposesFile
+    : fs.existsSync(legacyIntentionsFile)
+      ? legacyIntentionsFile
+      : null;
+
+  if (activeCatalogPath) {
+    hasPurposesCatalog = true;
+    const isLegacyFile = activeCatalogPath === legacyIntentionsFile;
+    if (isLegacyFile) {
+      pushDiag(
+        'warning',
+        'LEGACY_INTENTIONS_CATALOG',
+        'aquila-intentions.md',
+        'aquila-intentions.md is deprecated in Aquila 0.4; rename to aquila-purposes.md with top-level "purposes:".',
+      );
+    }
+    const parsed = parseMarkdownFile(activeCatalogPath);
+    purposesVision = stripHtmlCommentsOutsideFences(parsed.sections['Vision & Notes'] || parsed.body);
+    if (typeof parsed.frontmatter.default_own_capabilities === 'boolean') {
+      defaultOwnCapabilities = parsed.frontmatter.default_own_capabilities;
+    }
+    const rawRootList = Array.isArray(parsed.frontmatter.purposes)
+      ? parsed.frontmatter.purposes
+      : Array.isArray(parsed.frontmatter.intentions)
+        ? parsed.frontmatter.intentions
+        : [];
+
+    const visitPurposeNodes = (nodes, parentId, ancestors, codePrefix) => {
+      let localIdx = 0;
+      for (const item of nodes) {
+        if (!item || typeof item !== 'object' || !item.id) continue;
+        localIdx++;
         const id = String(item.id).trim();
+        if (!id) continue;
+        const code = codePrefix ? `${codePrefix}.${localIdx}` : `P-${localIdx}`;
+
+        if (catalogPurposes.has(id)) {
+          pushDiag(
+            'error',
+            'DUPLICATE_PURPOSE_ID',
+            `purpose:${id}`,
+            `Duplicate purpose id "${id}" in ${path.basename(activeCatalogPath)}.`,
+          );
+          continue;
+        }
+
         const title = item.title ? String(item.title).trim() : slugToTitle(id);
         const summary = item.summary ? String(item.summary).trim() : '';
-        catalogIntentions.set(id, {
+        if (summary.length > 300) {
+          pushDiag(
+            'warning',
+            'SUMMARY_TOO_LONG',
+            `purpose:${id}`,
+            `Summary exceeds 300 chars (${summary.length}).`,
+          );
+        }
+
+        const rawChildren = Array.isArray(item.children) ? item.children : [];
+        const validChildNodes = rawChildren.filter((ch) => ch && typeof ch === 'object' && ch.id);
+        const hasChildren = validChildNodes.length > 0;
+
+        let ownCapabilities = true;
+        if (hasChildren) {
+          ownCapabilities =
+            typeof item.own_capabilities === 'boolean' ? item.own_capabilities : defaultOwnCapabilities;
+        } else if (item.own_capabilities === false) {
+          pushDiag(
+            'warning',
+            'INVALID_LEAF_OWN_CAPABILITIES',
+            `purpose:${id}`,
+            'Leaf purpose has no children and cannot set own_capabilities: false; treating as true.',
+          );
+          ownCapabilities = true;
+        }
+
+        const entry = {
           id,
+          code,
           title,
           summary,
+          parent: parentId,
+          children: [],
+          depth: ancestors.length,
+          ancestors,
+          own_capabilities: ownCapabilities,
           source: 'catalog',
-        });
+        };
+        catalogPurposes.set(id, entry);
+
+        if (hasChildren) {
+          const childAncestors = [...ancestors, id];
+          const beforeKeys = new Set(catalogPurposes.keys());
+          visitPurposeNodes(validChildNodes, id, childAncestors, code);
+          for (const chNode of validChildNodes) {
+            const cid = String(chNode.id).trim();
+            if (cid && !beforeKeys.has(cid) && catalogPurposes.get(cid)?.parent === id) {
+              entry.children.push(cid);
+            }
+          }
+        }
       }
-    }
+    };
+
+    visitPurposeNodes(rawRootList, null, [], '');
   }
 
   const libraries = [];
@@ -679,12 +768,23 @@ export function scanRepository(targetPath) {
           const flowAndPayloads = stripHtmlCommentsOutsideFences(cp.sections['Flow & Payloads'] || '');
           const rulesAndEdgeCases = stripHtmlCommentsOutsideFences(cp.sections['Rules & Edge Cases'] || '');
           const interfaceAndHostGlue = stripHtmlCommentsOutsideFences(cp.sections['Interface & Host Glue'] || '');
+          const hasPurposesField = Array.isArray(cfm.purposes);
+          const hasLegacyIntentionsField = !hasPurposesField && Array.isArray(cfm.intentions);
+          if (hasLegacyIntentionsField) {
+            pushDiag(
+              'warning',
+              'LEGACY_CAPABILITY_INTENTIONS',
+              `capability:${sliceName}/${slug}`,
+              'Capability uses deprecated frontmatter key "intentions"; rename to "purposes".',
+            );
+          }
+          const rawPurposes = hasPurposesField ? cfm.purposes : cfm.intentions;
           const capObj = {
             capability: slug,
             title: cfm.title ? String(cfm.title).trim() : slugToTitle(slug),
             slice: cfm.slice ? String(cfm.slice).trim() : sliceName,
             summary: cfm.summary ? String(cfm.summary).trim() : '',
-            intentions: normalizeStringArray(cfm.intentions),
+            purposes: normalizeStringArray(rawPurposes),
             exports: normalizeStringArray(cfm.exports),
             calls: normalizeCalls(cfm.calls),
             isPlanOnly: capFile.endsWith('-plan.md'),
@@ -699,8 +799,8 @@ export function scanRepository(targetPath) {
               pushDiag('warning', 'MISSING_HEADING', `capability:${sliceName}/${slug}`, `Missing mandatory H2 heading "## ${reqH}".`);
             }
           }
-          if (capObj.intentions.length === 0) {
-            pushDiag('error', 'MISSING_INTENTIONS', `capability:${sliceName}/${slug}`, 'Capability must declare >= 1 intention.');
+          if (capObj.purposes.length === 0) {
+            pushDiag('error', 'MISSING_PURPOSES', `capability:${sliceName}/${slug}`, 'Capability must declare >= 1 purpose in frontmatter "purposes".');
           }
           if (capObj.slice !== sliceName) {
             pushDiag('error', 'CAPABILITY_SLICE_MISMATCH', `capability:${sliceName}/${slug}`, `Frontmatter slice "${capObj.slice}" != "${sliceName}".`);
@@ -804,34 +904,105 @@ export function scanRepository(targetPath) {
     }
   }
 
-  const intentionsMap = new Map();
-  for (const [id, entry] of catalogIntentions.entries()) {
-    intentionsMap.set(id, { ...entry, enablingSlices: [], enablingSliceNames: [] });
+  const purposesMap = new Map();
+  for (const [id, entry] of catalogPurposes.entries()) {
+    purposesMap.set(id, {
+      ...entry,
+      directCapabilities: [],
+      enablingCapabilities: [],
+      enablingSliceNames: [],
+    });
   }
+
+  let derivedCount = Array.from(catalogPurposes.values()).filter((p) => p.parent === null).length;
   for (const s of slices) {
     for (const cap of s.capabilities) {
-      for (const intSlug of cap.intentions) {
-        if (!intentionsMap.has(intSlug)) {
-          if (hasIntentionsCatalog) {
-            pushDiag('warning', 'UNCATALOGUED_INTENTION', `capability:${s.slice}/${cap.capability}`, `Intention "${intSlug}" not in aquila-intentions.md.`);
+      const capPurposeSet = new Set(cap.purposes);
+      const capRef = `${s.slice}/${cap.capability}`;
+      for (const purposeSlug of cap.purposes) {
+        if (!purposesMap.has(purposeSlug)) {
+          if (hasPurposesCatalog) {
+            pushDiag(
+              'warning',
+              'UNCATALOGUED_PURPOSE',
+              `capability:${capRef}`,
+              `Purpose "${purposeSlug}" not in aquila-purposes.md.`,
+            );
           }
-          const derivedTitle = slugToTitle(intSlug);
-          intentionsMap.set(intSlug, {
-            id: intSlug,
-            title: derivedTitle,
+          derivedCount++;
+          purposesMap.set(purposeSlug, {
+            id: purposeSlug,
+            code: `P-${derivedCount}`,
+            title: slugToTitle(purposeSlug),
             summary: 'Derived from capability frontmatter.',
+            parent: null,
+            children: [],
+            depth: 0,
+            ancestors: [],
+            own_capabilities: true,
             source: 'derived',
-            enablingSlices: [],
+            directCapabilities: [],
+            enablingCapabilities: [],
             enablingSliceNames: [],
           });
         }
-        const entry = intentionsMap.get(intSlug);
-        entry.enablingSlices.push(`${s.slice}/${cap.capability}`);
-        if (!entry.enablingSliceNames.includes(s.slice)) {
-          entry.enablingSliceNames.push(s.slice);
+
+        const entry = purposesMap.get(purposeSlug);
+        if (entry.children.length > 0 && !entry.own_capabilities) {
+          pushDiag(
+            'error',
+            'DIRECT_CAPABILITY_ON_GROUP_PURPOSE',
+            `capability:${capRef}`,
+            `Purpose "${purposeSlug}" has children and own_capabilities: false; attach capabilities to its child purposes (or set own_capabilities: true).`,
+          );
+        }
+        for (const anc of entry.ancestors) {
+          if (capPurposeSet.has(anc)) {
+            pushDiag(
+              'warning',
+              'REDUNDANT_ANCESTOR_PURPOSE',
+              `capability:${capRef}`,
+              `Capability lists both "${purposeSlug}" and its ancestor "${anc}"; ancestors roll up descendant capabilities automatically.`,
+            );
+          }
+        }
+        if (!entry.directCapabilities.includes(capRef)) {
+          entry.directCapabilities.push(capRef);
         }
       }
     }
+  }
+
+  const computeRollup = (purposeId, visiting = new Set()) => {
+    const entry = purposesMap.get(purposeId);
+    if (!entry) return [];
+    if (visiting.has(purposeId)) return entry.directCapabilities;
+    visiting.add(purposeId);
+
+    const capSet = new Set(entry.directCapabilities);
+    for (const childId of entry.children) {
+      for (const cr of computeRollup(childId, visiting)) {
+        capSet.add(cr);
+      }
+    }
+    entry.enablingCapabilities = Array.from(capSet);
+    const sliceSet = new Set();
+    for (const cr of entry.enablingCapabilities) {
+      const [sl] = cr.split('/');
+      if (sl) sliceSet.add(sl);
+    }
+    entry.enablingSliceNames = Array.from(sliceSet);
+    visiting.delete(purposeId);
+    return entry.enablingCapabilities;
+  };
+
+  for (const id of purposesMap.keys()) {
+    const p = purposesMap.get(id);
+    if (p.parent === null) computeRollup(id);
+  }
+  for (const id of purposesMap.keys()) {
+    const p = purposesMap.get(id);
+    if (p.enablingCapabilities.length === 0 && p.directCapabilities.length > 0) computeRollup(id);
   }
 
   const queueItems = [];
@@ -871,7 +1042,9 @@ export function scanRepository(targetPath) {
           targetSlices: parseCsvTargets(targetSlicesRaw),
           targetLibraries: parseCsvTargets(targetLibsRaw),
           summarySection: stripHtmlCommentsOutsideFences(
-            parsed.sections['1. Objective & Product Intentions'] ||
+            parsed.sections['1. Objective & Context'] ||
+              parsed.sections['1. Objective & Product Purposes'] ||
+              parsed.sections['1. Objective & Product Intentions'] ||
               parsed.sections['1. Objective'] ||
               parsed.sections['__preamble__'] ||
               '',
@@ -891,10 +1064,11 @@ export function scanRepository(targetPath) {
       repoName: path.basename(repoRoot),
       scannedRoot: repoRoot,
       generatedAt: new Date().toISOString(),
-      intentionsVision,
+      purposesVision,
+      defaultOwnCapabilities,
       stackSummary,
       stats: {
-        intentions: intentionsMap.size,
+        purposes: purposesMap.size,
         slices: slices.length,
         libraries: libraries.length,
         capabilities: slices.reduce((acc, s) => acc + s.capabilities.length, 0),
@@ -905,7 +1079,7 @@ export function scanRepository(targetPath) {
       },
     },
     hostGlue,
-    intentions: Array.from(intentionsMap.values()),
+    purposes: Array.from(purposesMap.values()),
     slices,
     libraries,
     queueItems,

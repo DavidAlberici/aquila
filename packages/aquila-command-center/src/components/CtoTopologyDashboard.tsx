@@ -7,7 +7,7 @@ interface Props {
   model: AquilaModel;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
-  onSelectIntention: (intentionId: string) => void;
+  onSelectPurpose: (purposeId: string) => void;
 }
 
 function accentForKind(kind: TopologyNodeKind): string {
@@ -31,7 +31,7 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
   model,
   selectedNodeId,
   onSelectNode,
-  onSelectIntention,
+  onSelectPurpose,
 }) => {
   const [includeHostGlue, setIncludeHostGlue] = useState<boolean>(Boolean(model.hostGlue));
   const [showAllEdges, setShowAllEdges] = useState<boolean>(false);
@@ -684,16 +684,16 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
                     </div>
                     <p style={{ margin: '0 0 8px', color: 'var(--muted)', fontSize: 12.5 }}>{cap.summary}</p>
                     <div style={{ marginBottom: 8 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>Enables Product Intentions:</div>
+                      <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>Fulfills Product Purposes:</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                        {cap.intentions.map((intId) => (
+                        {cap.purposes.map((purposeId) => (
                           <button
-                            key={intId}
+                            key={purposeId}
                             type="button"
                             className="aq-pill aq-pill-btn mono"
-                            onClick={() => onSelectIntention(intId)}
+                            onClick={() => onSelectPurpose(purposeId)}
                           >
-                            🎯 {intId}
+                            🎯 {purposeId}
                           </button>
                         ))}
                       </div>

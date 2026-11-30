@@ -9,7 +9,7 @@
 - **Resume Branch:** `none`
 
 ## 1. Objective & Context
-<Clear intentional summary of what is being added or changed and which product `intentions` it serves.>
+<Clear summary of what is being added or changed and which product `purposes` it serves.>
 
 ## 2. Target Slice / Library Specifications
 ### Slice: `<slice_name>` (`<new | update>`)
@@ -17,7 +17,7 @@
 - **Database (`## Database`):** <Tables/collections/keys to add or modify under `<db_prefix>`, or "No changes">
 - **Non-Functional Requirements (`## Non-Functional Requirements`):** <New/updated NFRs, or "No changes">
 - **Capability (`capabilities/<capability_slug>.md`):**
-  - **Frontmatter:** `title`, `summary` (<= 300 chars), `intentions: [<slug>, ...]`, `exports: [<Symbol>, ...]`, `calls` (subset of slice `calls`, or `[]`)
+  - **Frontmatter:** `title`, `summary` (<= 300 chars), `purposes: [<slug>, ...]`, `exports: [<Symbol>, ...]`, `calls` (subset of slice `calls`, or `[]`)
   - **Flow & Payloads:** <Inputs, DTOs, step-by-step logic, outputs>
   - **Rules & Edge Cases:** <Business constraints, validation, error states>
   - **Interface & Host Glue:** <Exact signatures/props for `index.ts` exports and host glue notes>
