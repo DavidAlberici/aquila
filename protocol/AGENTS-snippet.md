@@ -1,7 +1,7 @@
-# Drop-In `AGENTS.md` / `CLAUDE.md` Snippet (`0.4.20261130` CTO / CTEO Edition)
+# Drop-In `AGENTS.md` / `CLAUDE.md` Snippet (`0.4.2026113002` CTO / CTEO Edition)
 
 ```markdown
-## Aquila Architecture (`0.4.20261130` — Machine-Parseable CTO / CTEO Pipeline)
+## Aquila Architecture (`0.4.2026113002` — Machine-Parseable CTO / CTEO Pipeline)
 
 This repository uses the **Aquila Architecture** (`aquila-rules.md`) with deterministic YAML frontmatter contracts (powering the CPO/CTO visualizers) and asynchronous **CTO -> CTEO** handoffs in `agentic-development/development-queue/`:
 

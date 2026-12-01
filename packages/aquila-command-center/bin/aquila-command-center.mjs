@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aquila Command Center CLI (`0.4.20261130`)
+ * Aquila Command Center CLI (`0.4.2026113002`)
  *
  * Modes:
  *   1. Update static React SPA HTML (auto-builds SPA template if missing or stale):

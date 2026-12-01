@@ -1,23 +1,24 @@
 # Aquila (`aquila-first`)
 
-**Aquila** (`0.4.20261130`) is a markdown-driven architectural and agentic-delegation framework for organizing software into isolated, nestable **black-box vertical slices** (`aquila-slices/`) and **libraries** (`aquila-libraries/`)—reusable across **both greenfield repositories and existing/legacy codebases** (Strangler-Fig style).
+**Aquila** (`0.4.2026113002`) is a markdown-driven architectural and agentic-delegation framework for organizing software into isolated, nestable **black-box vertical slices** (`aquila-slices/`) and **libraries** (`aquila-libraries/`)—reusable across **both greenfield repositories and existing/legacy codebases** (Strangler-Fig style).
 
 ## Quick Start
 
-Follow **[`SET-UP.md`](./SET-UP.md)** (human guide & single copy-paste prompt for any coding agent: *"Set up Aquila in this repo following `<url>/SET-UP.md`"*) to bootstrap Aquila `0.4.20261130`, configure the background `aquila-cteo` executor, and generate the interactive **Aquila Command Center** (`aquila-map.html`).
+Follow **[`SET-UP.md`](./SET-UP.md)** (human guide & single copy-paste prompt for any coding agent: *"Set up Aquila in this repo following `<url>/SET-UP.md`"*) to bootstrap Aquila `0.4.2026113002`, configure the background `aquila-cteo` executor, and generate the interactive **Aquila Command Center** (`aquila-map.html`).
 
-## Versioning & Repository Structure (`<major>.<minor>.<YYYYMMDD>`)
+## Versioning & Repository Structure (`<major>.<minor>.<YYYYMMDDXX>`)
 
-Active specifications and tooling live directly in clean, unversioned folders (`protocol/` and `packages/aquila-command-center/`), while historical releases are preserved via immutable Git tags (and on-demand `release/<major>.<minor>` branches if an older release ever needs a patch):
+Aquila versions follow **`<major>.<minor>.<YYYYMMDDXX>`** (`YYYY + MM + DD + XX`, where `XX` is a two-digit sequential number `01`, `02`, ... allowing multiple releases within the same day). Active specifications and tooling live directly in clean, unversioned folders (`protocol/` and `packages/aquila-command-center/`), while historical releases are preserved via immutable Git tags (and on-demand `release/<major>.<minor>` branches if an older release ever needs a patch):
 
-- **`0.4.20261130`** *(Current)* — Nestable **Product Purposes** (`aquila-purposes.md`, replacing flat `aquila-intentions.md`): arbitrary YAML `children` hierarchy, configurable `default_own_capabilities` + per-parent `own_capabilities` overrides, recursive unique capability/slice rollup counts, and a hierarchical CPO Purposes tree in `aquila-command-center`.
+- **`0.4.2026113002`** *(Current)* — Introduces `<major>.<minor>.<YYYYMMDDXX>` multi-release daily numbering and refines the **Aquila Command Center** with calm informational **Slice**, **Capability**, and **Purpose** pages, uniform `CTO → Slice → Capability` and `CPO → Purpose` breadcrumbs, explicit Slice **Family** inspection (*Parent*, *Siblings*, *Children*), a dedicated **Execution Queue** screen, and full-scale commerce & enterprise showcases (`showcases/`).
+- **`v0.4.20261130`** *(Git tag)* — Nestable **Product Purposes** (`aquila-purposes.md`, replacing flat `aquila-intentions.md`): arbitrary YAML `children` hierarchy, configurable `default_own_capabilities` + per-parent `own_capabilities` overrides, and recursive unique capability/slice rollup counts.
 - **`v0.3.20261129`** *(Git tag)* — Standalone React **Aquila Command Center** (`packages/aquila-command-center/`): automatic architectural-tier CTO SVG topology map with animated dependency edges, CPO value-traceability graph, `CTO → CTEO` execution queue explorer, Governance & DB Ownership Atlas, extensible `AquilaDiagramPlugin` API, single-file offline `aquila-map.html` generator, and unversioned `protocol/` layout.
 - **`v0.2.20261125`** *(Git tag)* — Deterministically machine-parseable YAML frontmatter contracts + mandatory H2 Markdown skeletons, optional `aquila-intentions.md`, and the initial `aquila-cli` dogfood visualizer.
 - **`v0.1.20261114`** *(Git tag)* — Distributed **CTO / CTEO** handoff architecture, isolated `<repo-cteo>` git worktree execution, 4-state `development-queue/`, `-plan.md` slice locks, and per-slice `policy` presets.
 
 ---
 
-## Adopting Aquila (`0.4.20261130`) in Any Repo (Old or New)
+## Adopting Aquila (`0.4.2026113002`) in Any Repo (Old or New)
 
 1. Copy [`protocol/aquila-rules-repo-lite.md`](./protocol/aquila-rules-repo-lite.md) to `<repo>/aquila-rules.md` and fill out `## 1. Project Stack Adapter`.
 2. Create `aquila-slices/`, `aquila-libraries/`, and `agentic-development/development-queue/{queue,in-progress,completed,human-in-the-loop}/` in `<repo>` (plus an optional root `aquila-purposes.md` from [`protocol/templates/aquila-purposes-template.md`](./protocol/templates/aquila-purposes-template.md)).

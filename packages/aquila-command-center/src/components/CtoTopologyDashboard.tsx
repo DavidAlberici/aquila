@@ -8,6 +8,8 @@ interface Props {
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
   onSelectPurpose: (purposeId: string) => void;
+  onOpenSlicePage: (sliceName: string) => void;
+  onOpenCapabilityPage: (sliceName: string, capabilitySlug: string) => void;
 }
 
 function accentForKind(kind: TopologyNodeKind): string {
@@ -32,7 +34,13 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
   selectedNodeId,
   onSelectNode,
   onSelectPurpose,
+  onOpenSlicePage,
+  onOpenCapabilityPage,
 }) => {
+  const purposeById = useMemo(
+    () => new Map(model.purposes.map((p) => [p.id, p])),
+    [model.purposes],
+  );
   const [includeHostGlue, setIncludeHostGlue] = useState<boolean>(Boolean(model.hostGlue));
   const [showAllEdges, setShowAllEdges] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -541,11 +549,19 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
               <span className="mono" style={{ fontSize: 16, fontWeight: 700 }}>
                 {selectedSlice.slice}
               </span>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <span className="aq-pill mono">
                   {selectedSlice.db_prefix ? `db: ${selectedSlice.db_prefix}` : 'stateless'}
                 </span>
                 <span className="aq-pill mono">{selectedSlice.policy.preset}</span>
+                <button
+                  type="button"
+                  className="aq-pill aq-pill-btn"
+                  style={{ color: 'var(--primary)' }}
+                  onClick={() => onOpenSlicePage(selectedSlice.slice)}
+                >
+                  Slice Page →
+                </button>
               </div>
             </div>
             <div className="mono" style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3, marginBottom: 10 }}>
@@ -678,7 +694,17 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
               <div style={{ display: 'grid', gap: 10 }}>
                 {selectedSlice.capabilities.map((cap) => (
                   <div key={cap.capability} className="aq-card">
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{cap.title}</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{cap.title}</div>
+                      <button
+                        type="button"
+                        className="aq-pill aq-pill-btn"
+                        style={{ color: 'var(--primary)', flexShrink: 0 }}
+                        onClick={() => onOpenCapabilityPage(selectedSlice.slice, cap.capability)}
+                      >
+                        Full Spec →
+                      </button>
+                    </div>
                     <div className="mono" style={{ fontSize: 11.5, color: 'var(--primary)', marginBottom: 6 }}>
                       {cap.capability}
                     </div>
@@ -686,16 +712,20 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
                     <div style={{ marginBottom: 8 }}>
                       <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>Fulfills Product Purposes:</div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                        {cap.purposes.map((purposeId) => (
-                          <button
-                            key={purposeId}
-                            type="button"
-                            className="aq-pill aq-pill-btn mono"
-                            onClick={() => onSelectPurpose(purposeId)}
-                          >
-                            🎯 {purposeId}
-                          </button>
-                        ))}
+                        {cap.purposes.map((purposeId) => {
+                          const p = purposeById.get(purposeId);
+                          return (
+                            <button
+                              key={purposeId}
+                              type="button"
+                              className="aq-pill aq-pill-btn"
+                              onClick={() => onSelectPurpose(purposeId)}
+                              title={`slug: ${purposeId}`}
+                            >
+                              🎯 {p ? p.title : purposeId}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                     {cap.rulesAndEdgeCases && (

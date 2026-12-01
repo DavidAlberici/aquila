@@ -1,4 +1,4 @@
-# Aquila Setup Guide (`0.4.20261130`)
+# Aquila Setup Guide (`0.4.2026113002`)
 
 > **One-Prompt Agent Setup:** Paste this into any coding agent inside your target repository:
 >
@@ -8,7 +8,7 @@
 >
 > *(If you are an AI coding agent executing this file, complete Steps 1–5 in order in the target repository. Infer stack details from the repo where possible, and ask the user only for values that cannot be determined.)*
 
-This guide sets up **Aquila `0.4.20261130`** for **greenfield repositories** with the asynchronous **CTO (planner) → CTEO (background executor)** pipeline and the interactive **Aquila Command Center** (`aquila-map.html`).
+This guide sets up **Aquila `0.4.2026113002`** for **greenfield repositories** with the asynchronous **CTO (planner) → CTEO (background executor)** pipeline and the interactive **Aquila Command Center** (`aquila-map.html`).
 
 > **Existing / Legacy Repositories (Optional):** Do **not** build or maintain an external file index for legacy code. Instead, run a single one-time pass to mark legacy files (or treat all unmarked files outside `aquila-slices/` and `aquila-libraries/` as pre-Aquila legacy), list legacy folders under `Legacy Folders` in `aquila-rules.md`, and grow new features inside Aquila boxes (Strangler-Fig style) without importing internal legacy files.
 
@@ -107,7 +107,7 @@ node <path/to/aquila-first>/packages/aquila-command-center/bin/aquila-command-ce
 Open `aquila-map.html` directly in any browser (`file://`, no local server required) to explore:
 - **CTO Topology Dashboard:** Automatic architectural-tier SVG DAG of Host Glue, Vertical Slices, and Horizontal Libraries with animated dependency edges, search/filter, Dark/Light theme, and contract/capability/DB inspector.
 - **CPO Purposes & Queue Dashboard:** Nestable product purposes (`aquila-purposes.md`), interactive `Purpose → Capability → Slice` traceability SVG with recursive capability rollups, and `CTO → CTEO` execution queue explorer.
-- **Governance & DB Atlas + Plugins:** Live Aquila `0.4.20261130` governance linter diagnostics, isolated `<5-char>_` DB ownership atlas, and optional `AquilaDiagramPlugin` tabs.
+- **Governance & DB Atlas + Plugins:** Live Aquila `0.4.2026113002` governance linter diagnostics, isolated `<5-char>_` DB ownership atlas, and optional `AquilaDiagramPlugin` tabs.
 
 ---
 
@@ -115,7 +115,7 @@ Open `aquila-map.html` directly in any browser (`file://`, no local server requi
 
 - [ ] `aquila-slices/`, `aquila-libraries/`, and all 4 `agentic-development/development-queue/` subfolders exist on `dev`.
 - [ ] `<repo>/aquila-rules.md` exists with `## 1. Project Stack Adapter` filled out.
-- [ ] `AGENTS.md` (and `CLAUDE.md` if applicable) includes the Aquila `0.4.20261130` snippet, and `.agent/skills/{aquila-cto,aquila-cteo}/SKILL.md` are installed.
+- [ ] `AGENTS.md` (and `CLAUDE.md` if applicable) includes the Aquila `0.4.2026113002` snippet, and `.agent/skills/{aquila-cto,aquila-cteo}/SKILL.md` are installed.
 - [ ] `<repo-cteo>` git worktree is created and can run tests/migrations.
 - [ ] Background schedule for `aquila-cteo` is active and polling `agentic-development/development-queue/queue/`.
 - [ ] `aquila-map.html` generates cleanly via `aquila-command-center.mjs` and opens in the browser.

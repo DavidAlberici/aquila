@@ -1,5 +1,5 @@
 ## Aquila Version
-0.4.20261130 (Repo-Lite — Nestable Product Purposes + Machine-Parseable YAML Frontmatter + Mandatory Markdown Skeletons; Distribute Rules Across `aquila-cto` & `aquila-cteo` Skills)
+0.4.2026113002 (Repo-Lite — Nestable Product Purposes + Machine-Parseable YAML Frontmatter + Mandatory Markdown Skeletons; Distribute Rules Across `aquila-cto` & `aquila-cteo` Skills)
 
 ## 1. Project Stack Adapter
 - **Stack & DB:** `TypeScript + Vite + React + Node.js CLI (packages/aquila-command-center/); Stateless local file scanner (no database, db_prefix: null)`

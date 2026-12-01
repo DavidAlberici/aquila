@@ -1,5 +1,5 @@
 ## Aquila Version
-0.4.20261130 (Full Framework Reference — Nestable Product Purposes + Machine-Parseable YAML Frontmatter + Mandatory Markdown Skeletons for CPO/CTO Visualizers; Distribute `aquila-rules-repo-lite.md` + `aquila-cto` / `aquila-cteo` Skills into Target Repos)
+0.4.2026113002 (Full Framework Reference — Nestable Product Purposes + Machine-Parseable YAML Frontmatter + Mandatory Markdown Skeletons for CPO/CTO Visualizers; Distribute `aquila-rules-repo-lite.md` + `aquila-cto` / `aquila-cteo` Skills into Target Repos)
 
 ## 0. Project Stack Adapter (Configure Per Target Repository)
 - **Architecture Mode:** `monolith` *(e.g., Next.js App Router, Remix, Django, Rails, FastAPI + SPA)*

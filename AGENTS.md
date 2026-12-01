@@ -1,13 +1,13 @@
 # Agent Instructions (`aquila-first`)
 
 ## Repository Zones
-1. **`protocol/` & `SET-UP.md` (Pure Protocol Docs):** Unversioned folder holding the active Aquila `0.4.20261130` markdown specifications, templates, and skills (historical releases are preserved via Git tags such as `v0.1.20261114`, `v0.2.20261125`, and `v0.3.20261129`). Edited directly when evolving the Aquila standard.
-2. **`packages/aquila-command-center/` (Visualizer & Governance Linter):** Standalone React **Aquila Command Center** (CTO Topology Dashboard, CPO Purposes & Queue Dashboard, Governance & DB Atlas, Diagram Plugin API, single-file `aquila-map.html` generator, and CLI linter).
+1. **`protocol/` & `SET-UP.md` (Pure Protocol Docs):** Unversioned folder holding the active Aquila `0.4.2026113002` markdown specifications, templates, and skills (historical releases are preserved via Git tags such as `v0.1.20261114`, `v0.2.20261125`, `v0.3.20261129`, and `v0.4.20261130`). Edited directly when evolving the Aquila standard.
+2. **`packages/aquila-command-center/` (Visualizer & Governance Linter):** Standalone React **Aquila Command Center** (CTO Topology Dashboard, CPO Purposes List & Purpose Pages, Execution Queue, Informational Slice & Capability Pages, Governance & DB Atlas, Diagram Plugin API, single-file `aquila-map.html` generator, and CLI linter).
 3. **`agentic-development/` (Project Metadata):** Aspirations, session summaries, accounts, mathom, temporal experiments, and the `development-queue/`.
 
 ---
 
-## Aquila Architecture (`0.4.20261130` — Machine-Parseable CTO / CTEO Pipeline)
+## Aquila Architecture (`0.4.2026113002` — Machine-Parseable CTO / CTEO Pipeline)
 
 Any Aquila-governed target repository uses the **Aquila Architecture** (`protocol/aquila-rules.md`) with deterministic YAML frontmatter contracts (powering the Aquila Command Center) and asynchronous **CTO -> CTEO** handoffs in `agentic-development/development-queue/`:
 

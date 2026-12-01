@@ -34,10 +34,13 @@ export interface AquilaCapability {
   flowAndPayloads: string;
   rulesAndEdgeCases: string;
   interfaceAndHostGlue: string;
+  body?: string;
+  frontmatter?: Record<string, unknown>;
 }
 
 export interface AquilaSlice {
   slice: string;
+  title?: string;
   folder: string;
   filePath: string;
   summary: string;
@@ -99,6 +102,7 @@ export interface AquilaQueueItem {
   targetSlices: string[];
   targetLibraries: string[];
   summarySection: string;
+  body?: string;
 }
 
 export interface AquilaDiagnostic {

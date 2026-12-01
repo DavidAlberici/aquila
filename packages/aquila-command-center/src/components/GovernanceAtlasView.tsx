@@ -4,9 +4,14 @@ import type { AquilaModel } from '../types/aquila';
 interface Props {
   model: AquilaModel;
   onNavigateToSlice: (sliceName: string) => void;
+  onLocateInTopology?: (sliceName: string) => void;
 }
 
-export const GovernanceAtlasView: React.FC<Props> = ({ model, onNavigateToSlice }) => {
+export const GovernanceAtlasView: React.FC<Props> = ({
+  model,
+  onNavigateToSlice,
+  onLocateInTopology,
+}) => {
   const statefulSlices = model.slices.filter((s) => s.db_prefix !== null);
   const statelessSlices = model.slices.filter((s) => s.db_prefix === null);
 
@@ -94,14 +99,28 @@ export const GovernanceAtlasView: React.FC<Props> = ({ model, onNavigateToSlice 
           {statefulSlices.map((s) => (
             <div key={s.slice} className="aq-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <button
-                  type="button"
-                  className="aq-pill aq-pill-btn mono"
-                  onClick={() => onNavigateToSlice(s.slice)}
-                  style={{ fontWeight: 700 }}
-                >
-                  {s.slice} →
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <button
+                    type="button"
+                    className="aq-pill aq-pill-btn mono"
+                    onClick={() => onNavigateToSlice(s.slice)}
+                    style={{ fontWeight: 700 }}
+                    title="Open Slice Internals & Schema"
+                  >
+                    {s.slice} →
+                  </button>
+                  {onLocateInTopology && (
+                    <button
+                      type="button"
+                      className="aq-pill aq-pill-btn mono"
+                      onClick={() => onLocateInTopology(s.slice)}
+                      style={{ fontSize: 10.5, color: 'var(--muted)' }}
+                      title="Locate on CTO Topology Map"
+                    >
+                      Map
+                    </button>
+                  )}
+                </div>
                 <span className="aq-pill mono" style={{ color: 'var(--success)' }}>
                   {s.db_prefix}
                 </span>

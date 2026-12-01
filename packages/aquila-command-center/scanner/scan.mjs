@@ -1,5 +1,5 @@
 /**
- * Aquila 0.4.20261130 Zero-Dependency Repository Scanner & Governance Linter
+ * Aquila 0.4.2026113002 Zero-Dependency Repository Scanner & Governance Linter
  *
  * Pure Node ESM module with zero external dependencies so it can run standalone
  * in CI, inside Vite dev middleware, or via the CLI generator.
@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const AQUILA_VERSION = '0.4.20261130';
+export const AQUILA_VERSION = '0.4.2026113002';
 export const POLICY_PRESETS = ['fully-automated', 'migration-gated', 'plan-gated', 'locked'];
 
 function stripInlineComment(line) {
@@ -392,11 +392,51 @@ function stripHtmlCommentsOutsideFences(md) {
     .trim();
 }
 
+const UPPER_ACRONYMS = new Set([
+  'api',
+  'db',
+  'ui',
+  'ux',
+  'sso',
+  'rbac',
+  'abac',
+  'ai',
+  'ml',
+  'po',
+  'pos',
+  'id',
+  'ids',
+  'jwt',
+  'oidc',
+  'saml',
+  'scim',
+  'mfa',
+  'sms',
+  'pdf',
+  'csv',
+  'sql',
+  'url',
+  'http',
+  'sdk',
+  'cli',
+  'sla',
+  'kpi',
+  'erp',
+  'crm',
+  'psp',
+  'sku',
+  'vat',
+]);
+
 function slugToTitle(slug) {
   return String(slug || '')
     .split(/[-_]+/)
     .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w) => {
+      const lower = w.toLowerCase();
+      if (UPPER_ACRONYMS.has(lower)) return lower.toUpperCase();
+      return w.charAt(0).toUpperCase() + w.slice(1);
+    })
     .join(' ');
 }
 
@@ -779,6 +819,9 @@ export function scanRepository(targetPath) {
             );
           }
           const rawPurposes = hasPurposesField ? cfm.purposes : cfm.intentions;
+          const cleanedCapBody = stripHtmlCommentsOutsideFences(cp.body)
+            .replace(/^#\s+.+(?:\n+|$)/, '')
+            .trim();
           const capObj = {
             capability: slug,
             title: cfm.title ? String(cfm.title).trim() : slugToTitle(slug),
@@ -793,6 +836,8 @@ export function scanRepository(targetPath) {
             flowAndPayloads,
             rulesAndEdgeCases,
             interfaceAndHostGlue,
+            body: cleanedCapBody,
+            frontmatter: cfm,
           };
           for (const reqH of ['Flow & Payloads', 'Rules & Edge Cases', 'Interface & Host Glue']) {
             if (!(reqH in cp.sections)) {
@@ -821,6 +866,7 @@ export function scanRepository(targetPath) {
 
       const sliceObj = {
         slice: sliceName,
+        title: fm.title ? String(fm.title).trim() : slugToTitle(sliceName),
         folder: folderName,
         filePath: path.relative(repoRoot, mdPath).replace(/\\/g, '/'),
         summary: fm.summary ? String(fm.summary).trim() : '',
@@ -1049,6 +1095,9 @@ export function scanRepository(targetPath) {
               parsed.sections['__preamble__'] ||
               '',
           ).slice(0, 1200),
+          body: stripHtmlCommentsOutsideFences(parsed.body)
+            .replace(/^#\s+.+(?:\n+|$)/, '')
+            .trim(),
         });
       }
     }
