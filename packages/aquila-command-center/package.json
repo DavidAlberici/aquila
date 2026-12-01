@@ -17,7 +17,13 @@
     "build": "node ./bin/aquila-command-center.mjs --build-only",
     "map": "node ./bin/aquila-command-center.mjs",
     "lint:aquila": "node ./bin/aquila-command-center.mjs --lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "showcase:mid:dev": "node ./bin/aquila-command-center.mjs ../../showcases/mid-size-commerce --dev",
+    "showcase:mid:map": "node ./bin/aquila-command-center.mjs ../../showcases/mid-size-commerce",
+    "showcase:mid:lint": "node ./bin/aquila-command-center.mjs ../../showcases/mid-size-commerce --lint",
+    "showcase:big:dev": "node ./bin/aquila-command-center.mjs ../../showcases/big-size-enterprise --dev",
+    "showcase:big:map": "node ./bin/aquila-command-center.mjs ../../showcases/big-size-enterprise",
+    "showcase:big:lint": "node ./bin/aquila-command-center.mjs ../../showcases/big-size-enterprise --lint"
   },
   "dependencies": {
     "react": "^19.2.0",
@@ -32,4 +38,3 @@
     "vite": "^6.4.0"
   }
 }
-
