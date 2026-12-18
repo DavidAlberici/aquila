@@ -6,7 +6,7 @@ import type { AquilaDiagramPlugin } from './types';
  *
  * Downstream repositories can drop custom domain diagram plugins into `src/plugins/<name>/`
  * and register them here. Each plugin decides via `appliesTo(model)` whether it activates
- * for the currently scanned repository, keeping the core CTO & CPO Dashboards 100% generic.
+ * for the currently scanned repository, keeping the core CTO & Purposes views 100% generic.
  */
 export const REGISTERED_PLUGINS: AquilaDiagramPlugin[] = [];
 

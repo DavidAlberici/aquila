@@ -7,7 +7,7 @@ interface Props {
   onOpenPurpose: (purposeId: string) => void;
 }
 
-export const CpoPurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => {
+export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
 
@@ -70,7 +70,7 @@ export const CpoPurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) 
           }}
         >
           <div>
-            <div className="aq-doc-eyebrow">CPO</div>
+            <div className="aq-doc-eyebrow">Purposes</div>
             <h1 className="aq-doc-title" style={{ marginBottom: 6 }}>
               Product Purposes
             </h1>
@@ -214,3 +214,5 @@ export const CpoPurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) 
     </div>
   );
 };
+
+export const CpoPurposesDashboard = PurposesDashboard;

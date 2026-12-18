@@ -14,4 +14,4 @@ purposes:
 # Product Purposes
 
 ## Vision & Notes
-<!-- Optional CPO context, actor ecosystems, user journeys, or Mermaid diagrams. -->
+<!-- Optional product context, actor ecosystems, user journeys, or Mermaid diagrams. Keep strictly user/business-outcome focused (no stack names, database tables, or implementation details). -->

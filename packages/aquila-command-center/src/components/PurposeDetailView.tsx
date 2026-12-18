@@ -86,7 +86,7 @@ export const PurposeDetailView: React.FC<Props> = ({
       <div className="aq-doc-wrap">
         <BreadcrumbBar
           items={[
-            { label: 'CPO', onClick: onBackToList },
+            { label: 'Purposes', onClick: onBackToList },
             { prefix: 'Purpose:', label: formatEntityTitle(purposeId) },
           ]}
           rightSlot={
@@ -116,7 +116,7 @@ export const PurposeDetailView: React.FC<Props> = ({
     <div className="aq-doc-wrap">
       <BreadcrumbBar
         items={[
-          { label: 'CPO', onClick: onBackToList },
+          { label: 'Purposes', onClick: onBackToList },
           { prefix: 'Purpose:', label: purpose.title },
         ]}
         rightSlot={
@@ -316,7 +316,7 @@ export const PurposeDetailView: React.FC<Props> = ({
               >
                 <defs>
                   <marker
-                    id="cpo-arrow-cap"
+                    id="purpose-arrow-cap"
                     viewBox="0 0 10 10"
                     refX="8"
                     refY="5"
@@ -327,7 +327,7 @@ export const PurposeDetailView: React.FC<Props> = ({
                     <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
                   </marker>
                   <marker
-                    id="cpo-arrow-slice"
+                    id="purpose-arrow-slice"
                     viewBox="0 0 10 10"
                     refX="8"
                     refY="5"
@@ -382,7 +382,7 @@ export const PurposeDetailView: React.FC<Props> = ({
                         stroke="var(--primary)"
                         strokeWidth={1.5}
                         strokeDasharray={isViaChild ? '4 3' : undefined}
-                        markerEnd="url(#cpo-arrow-cap)"
+                        markerEnd="url(#purpose-arrow-cap)"
                       />
                       <g
                         className="aq-svg-node"
@@ -417,7 +417,7 @@ export const PurposeDetailView: React.FC<Props> = ({
                         fill="none"
                         stroke="var(--success)"
                         strokeWidth={1.5}
-                        markerEnd="url(#cpo-arrow-slice)"
+                        markerEnd="url(#purpose-arrow-slice)"
                       />
                     </g>
                   );

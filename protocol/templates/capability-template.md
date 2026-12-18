@@ -1,6 +1,6 @@
 ---
 capability: <capability_slug>          # required; snake_case, matches filename <capability_slug>.md
-title: "<Capability Title>"            # required; human-readable title (CPO Screen & Slice Internals)
+title: "<Capability Title>"            # required; human-readable title (Purposes Screen & Slice Internals)
 slice: <slice_name>                    # required; owning <slice_name>
 summary: "<Up to 300 chars describing what this capability does.>"
 purposes:                              # required; 1..many kebab-case product purpose slugs (attach to leaves or own_capabilities: true parents)

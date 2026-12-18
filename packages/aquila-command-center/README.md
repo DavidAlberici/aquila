@@ -1,18 +1,18 @@
-# `aquila-command-center` (`0.4.2026113002`)
+# `aquila-command-center` (`0.5.20261218`)
 
-Zero-lock-in React **Aquila Command Center** & static single-file HTML generator for any **Aquila `0.4.2026113002`** repository.
+Zero-lock-in React **Aquila Command Center** & static single-file HTML generator for any **Aquila `0.5.20261218`** repository.
 
 Cleanly fenced inside `packages/aquila-command-center/` away from the pure Markdown protocol in [`../../protocol/`](../../protocol/).
 
 ## Screens & Navigation
 
-Includes hash-synced **`← Back` / `→ Forward` navigation** (supporting browser Back/Forward buttons, `Alt+Left`/`Alt+Right`, and deep links even in offline `file://` `aquila-map.html` exports) plus uniform hierarchical breadcrumbs (`CTO → Slice → Capability` and `CPO → Purpose`):
+Includes hash-synced **`← Back` / `→ Forward` navigation** (supporting browser Back/Forward buttons, `Alt+Left`/`Alt+Right`, and deep links even in offline `file://` `aquila-map.html` exports) plus uniform hierarchical breadcrumbs (`CTO → Slice → Capability` and `Purposes → Purpose`):
 
 1. **CTO Dashboard (`TOPOLOGY`)** — Automatic DAG / architectural-tier SVG topology of Host Glue, Vertical Slices (`aquila-slices/`), and Horizontal Libraries (`aquila-libraries/`) with animated Bezier dependency edges (`Calls`, `Called By`, `Uses Library`), Dark/Light theme toggle, search/filter bar, and a live contract, capability, and database schema inspector.
-2. **CPO Dashboard & Dedicated Purpose Pages (`#cpo`, `#purpose/<id>`)** — Uncluttered Product Purposes tree (`aquila-purposes.md`) with search and fold/unfold controls; clicking any purpose opens its standalone **Purpose Page** (`CPO → Purpose: <Title>`) with Purpose Hierarchy, Enabling Capabilities, and an interactive `Purpose → Capability → Slice` traceability graph.
+2. **Purposes & Dedicated Purpose Pages (`#purposes`, `#purpose/<id>`)** — Uncluttered Product Purposes tree (`aquila-purposes.md`) with search and fold/unfold controls; clicking any purpose opens its standalone **Purpose Page** (`Purposes → Purpose: <Title>`) with Purpose Hierarchy, Enabling Capabilities, and an interactive `Purpose → Capability → Slice` traceability graph. *(Legacy `#cpo` links continue to resolve seamlessly.)*
 3. **Execution Queue (`CTO → CTEO`)** — Dedicated 4-stage pipeline view (`queue/`, `in-progress/`, `human-in-the-loop/`, `completed/`) with interactive stage filtering, dependency links, and full work order Markdown inspection.
 4. **Informational Slice & Capability Pages (`Overview` & `Internals`)** — Calm, document-style pages (`#slice/<name>`, `#capability/<slice>/<slug>`) highlighting Basics, Capabilities, Family (*Parent*, *Siblings*, *Children*), and Enabled Purposes first, with full DB column schemas, non-functional requirements, YAML frontmatter contracts, and symbol call boundaries available under `Internals`.
-5. **Governance & DB Atlas** — Live Aquila `0.4.2026113002` governance linter status (`family` call symmetry, unique `<5-char>_` prefixes, symbol export parity, mandatory H2 headings, purpose tree uniqueness & `own_capabilities` enforcement) plus a side-by-side isolated database namespace atlas.
+5. **Governance & DB Atlas** — Live Aquila `0.5.20261218` governance linter status (`family` call symmetry, unique `<5-char>_` prefixes, symbol export parity, mandatory H2 headings, purpose tree uniqueness & `own_capabilities` enforcement) plus a side-by-side isolated database namespace atlas.
 6. **Extensible Diagram Plugin Slot (`src/plugins/`)** — Optional `AquilaDiagramPlugin` registry allowing downstream repositories to mount custom domain lifecycle diagrams with 1-click cross-navigation into Slices and Purposes.
 
 ## Quick Start

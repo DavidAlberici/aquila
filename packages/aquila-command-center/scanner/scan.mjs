@@ -1,5 +1,5 @@
 /**
- * Aquila 0.4.2026113002 Zero-Dependency Repository Scanner & Governance Linter
+ * Aquila 0.5.20261218 Zero-Dependency Repository Scanner & Governance Linter
  *
  * Pure Node ESM module with zero external dependencies so it can run standalone
  * in CI, inside Vite dev middleware, or via the CLI generator.
@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const AQUILA_VERSION = '0.4.2026113002';
+export const AQUILA_VERSION = '0.5.20261218';
 export const POLICY_PRESETS = ['fully-automated', 'migration-gated', 'plan-gated', 'locked'];
 
 function stripInlineComment(line) {

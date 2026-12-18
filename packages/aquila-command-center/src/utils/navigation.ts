@@ -5,7 +5,7 @@ export type DetailSubView = 'overview' | 'internals';
 
 export type AquilaRoute =
   | { screen: 'cto'; nodeId?: string | null }
-  | { screen: 'cpo' }
+  | { screen: 'purposes' }
   | { screen: 'purpose'; purposeId: string }
   | { screen: 'queue'; workOrderId?: string | null }
   | { screen: 'governance' }
@@ -17,8 +17,8 @@ export function serializeRoute(route: AquilaRoute): string {
   switch (route.screen) {
     case 'cto':
       return route.nodeId ? `#cto?node=${encodeURIComponent(route.nodeId)}` : '#cto';
-    case 'cpo':
-      return '#cpo';
+    case 'purposes':
+      return '#purposes';
     case 'purpose':
       return `#purpose/${encodeURIComponent(route.purposeId)}`;
     case 'queue':
@@ -61,12 +61,12 @@ export function parseHashToRoute(rawHash: string): AquilaRoute | null {
   if (head === 'cto') {
     return { screen: 'cto', nodeId: params.get('node') || segments[1] || null };
   }
-  if (head === 'cpo') {
+  if (head === 'purposes' || head === 'cpo') {
     const legacyPurpose = params.get('purpose') || segments[1] || null;
     if (legacyPurpose) {
       return { screen: 'purpose', purposeId: legacyPurpose };
     }
-    return { screen: 'cpo' };
+    return { screen: 'purposes' };
   }
   if (head === 'purpose' && segments[1]) {
     return { screen: 'purpose', purposeId: segments[1] };
@@ -111,8 +111,8 @@ export function describeRoute(route: AquilaRoute, model: AquilaModel | null): st
       const sl = model?.slices.find((s) => s.slice === route.nodeId);
       return `CTO · ${getSliceDisplayTitle(sl, route.nodeId)}`;
     }
-    case 'cpo':
-      return 'CPO · Purpose List';
+    case 'purposes':
+      return 'Purposes';
     case 'purpose': {
       const p = model?.purposes.find((x) => x.id === route.purposeId);
       const title = p ? p.title : formatEntityTitle(route.purposeId);

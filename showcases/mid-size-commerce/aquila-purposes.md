@@ -70,7 +70,7 @@ purposes:
 # Product Purposes
 
 ## Vision & Notes
-**NovaCart** is a mid-size B2B/B2C commerce platform built on Aquila `0.4.2026113002`.
+**NovaCart** is a mid-size B2B/B2C commerce platform built on Aquila `0.5.20261218`.
 
 - **Shopper Experience** focuses on sub-200ms discovery and zero-oversell checkout.
 - **Revenue & Financial Operations** enforces strict `locked` and `migration-gated` AI policies on payment and ledger boundaries.

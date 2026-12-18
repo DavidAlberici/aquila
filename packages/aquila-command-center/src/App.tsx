@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CapabilityDetailView } from './components/CapabilityDetailView';
-import { CpoPurposesDashboard } from './components/CpoPurposesDashboard';
+import { PurposesDashboard } from './components/PurposesDashboard';
 import { CtoTopologyDashboard } from './components/CtoTopologyDashboard';
 import { ExecutionQueueView } from './components/ExecutionQueueView';
 import { GovernanceAtlasView } from './components/GovernanceAtlasView';
@@ -284,7 +284,7 @@ export const App: React.FC = () => {
   );
 
   const handleOpenPurposeList = useCallback(() => {
-    navigateTo({ screen: 'cpo' });
+    navigateTo({ screen: 'purposes' });
   }, [navigateTo]);
 
   if (loading && !model) {
@@ -384,10 +384,10 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            className={`aq-tab ${currentRoute.screen === 'cpo' ? 'active' : ''}`}
+            className={`aq-tab ${currentRoute.screen === 'purposes' ? 'active' : ''}`}
             onClick={handleOpenPurposeList}
           >
-            CPO Dashboard
+            Purposes
             <span className="aq-tab-badge">{st.purposes}</span>
           </button>
 
@@ -478,8 +478,8 @@ export const App: React.FC = () => {
           />
         )}
 
-        {currentRoute.screen === 'cpo' && (
-          <CpoPurposesDashboard
+        {currentRoute.screen === 'purposes' && (
+          <PurposesDashboard
             model={model}
             onOpenPurpose={handleOpenPurpose}
           />

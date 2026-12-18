@@ -1,6 +1,6 @@
 # Aquila Command Center — Diagram Plugins
 
-The core **CTO Dashboard**, **CPO Dashboard**, and **Governance & DB Atlas** are strictly repository-agnostic. When a specific project wants a custom domain lifecycle, state-machine, or compliance diagram alongside the standard Aquila views, register an `AquilaDiagramPlugin` here.
+The core **CTO Dashboard**, **Purposes**, and **Governance & DB Atlas** views are strictly repository-agnostic. When a specific project wants a custom domain lifecycle, state-machine, or compliance diagram alongside the standard Aquila views, register an `AquilaDiagramPlugin` here.
 
 ## Creating a Plugin
 

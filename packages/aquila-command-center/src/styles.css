@@ -543,7 +543,7 @@ pre,
   animation: aqDashFlow 0.85s linear infinite;
 }
 
-/* Split Layout for CTO / CPO Dashboards */
+/* Split Layout for CTO / Purposes Dashboards */
 .aq-split {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(360px, 0.95fr);

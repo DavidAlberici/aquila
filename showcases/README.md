@@ -1,4 +1,4 @@
-# Aquila Showcases (`0.4.2026113002`)
+# Aquila Showcases (`0.5.20261218`)
 
 Two mock Aquila mini-projects containing pure Aquila `.md` contracts (plus minimal declarative `src/App.tsx` route stubs for Host Glue discovery) to test topology generation, governance linting, and Command Center UI rendering at different scales.
 
