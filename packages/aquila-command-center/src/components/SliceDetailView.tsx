@@ -1,5 +1,11 @@
 import React, { useMemo } from 'react';
-import type { AquilaLibrary, AquilaModel, AquilaPurpose, AquilaSlice } from '../types/aquila';
+import type {
+  AquilaLibrary,
+  AquilaModel,
+  AquilaPurpose,
+  AquilaSlice,
+  AquilaUseCase,
+} from '../types/aquila';
 import { formatEntityTitle, getSliceDisplayTitle } from '../utils/format';
 import type { DetailSubView } from '../utils/navigation';
 import { BreadcrumbBar } from './BreadcrumbBar';
@@ -12,7 +18,7 @@ interface Props {
   onChangeSubView: (subView: DetailSubView) => void;
   onOpenSlice: (sliceName: string, subView?: DetailSubView) => void;
   onOpenCapability: (sliceName: string, capabilitySlug: string, subView?: DetailSubView) => void;
-  onOpenPurpose: (purposeId: string) => void;
+  onOpenPurpose: (purposeId: string, useCaseId?: string | null) => void;
   onNavigateCto: (nodeId?: string | null) => void;
 }
 
@@ -38,6 +44,15 @@ export const SliceDetailView: React.FC<Props> = ({
     () => new Map<string, AquilaPurpose>(model.purposes.map((p) => [p.id, p])),
     [model.purposes],
   );
+  const useCaseById = useMemo(() => {
+    const map = new Map<string, AquilaUseCase>();
+    for (const p of model.purposes) {
+      for (const uc of p.useCases ?? []) {
+        map.set(uc.id, uc);
+      }
+    }
+    return map;
+  }, [model.purposes]);
 
   const slice = sliceByName.get(sliceName) ?? null;
 
@@ -100,21 +115,38 @@ export const SliceDetailView: React.FC<Props> = ({
     [slice, model.hostGlue],
   );
 
-  // Unique product purposes enabled by this slice's capabilities
+  // Unique product purposes (and use cases) enabled by this slice's capabilities
   const slicePurposes = useMemo(() => {
     if (!slice) return [];
-    const seen = new Set<string>();
-    const list: { id: string; purpose: AquilaPurpose | undefined }[] = [];
+    const seen = new Map<
+      string,
+      { id: string; purpose: AquilaPurpose | undefined; useCases: AquilaUseCase[] }
+    >();
     for (const cap of slice.capabilities) {
-      for (const pid of cap.purposes) {
+      const resolved = cap.resolvedPurposes ?? cap.purposes;
+      for (const pid of resolved) {
         if (!seen.has(pid)) {
-          seen.add(pid);
-          list.push({ id: pid, purpose: purposeById.get(pid) });
+          seen.set(pid, { id: pid, purpose: purposeById.get(pid), useCases: [] });
+        }
+      }
+      for (const ucId of cap.useCases ?? []) {
+        const uc = useCaseById.get(ucId);
+        if (!uc) continue;
+        if (!seen.has(uc.purposeId)) {
+          seen.set(uc.purposeId, {
+            id: uc.purposeId,
+            purpose: purposeById.get(uc.purposeId),
+            useCases: [],
+          });
+        }
+        const entry = seen.get(uc.purposeId)!;
+        if (!entry.useCases.some((u) => u.id === uc.id)) {
+          entry.useCases.push(uc);
         }
       }
     }
-    return list;
-  }, [slice, purposeById]);
+    return Array.from(seen.values());
+  }, [slice, purposeById, useCaseById]);
 
   if (!slice) {
     return (
@@ -343,7 +375,7 @@ export const SliceDetailView: React.FC<Props> = ({
                 </div>
               ) : (
                 <div className="aq-doc-list">
-                  {slicePurposes.map(({ id, purpose }) => (
+                  {slicePurposes.map(({ id, purpose, useCases }) => (
                     <button
                       key={id}
                       type="button"
@@ -356,6 +388,17 @@ export const SliceDetailView: React.FC<Props> = ({
                         </div>
                         {purpose?.summary && (
                           <div className="aq-doc-row-desc">{purpose.summary}</div>
+                        )}
+                        {useCases.length > 0 && (
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: 'var(--muted)',
+                              marginTop: 5,
+                            }}
+                          >
+                            Use Cases: {useCases.map((u) => u.title).join(', ')}
+                          </div>
                         )}
                       </div>
                       <span className="aq-doc-row-arrow" aria-hidden="true">

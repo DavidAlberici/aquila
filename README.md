@@ -1,16 +1,17 @@
 # Aquila (`aquila-first`)
 
-**Aquila** (`0.5.20261218`) is a markdown-driven architectural and agentic-delegation framework for organizing software into isolated, nestable **black-box vertical slices** (`aquila-slices/`) and **libraries** (`aquila-libraries/`)—reusable across **both greenfield repositories and existing/legacy codebases** (Strangler-Fig style).
+**Aquila** (`0.6.20261226`) is a markdown-driven architectural and agentic-delegation framework for organizing software into isolated, nestable **black-box vertical slices** (`aquila-slices/`) and **libraries** (`aquila-libraries/`)—reusable across **both greenfield repositories and existing/legacy codebases** (Strangler-Fig style).
 
 ## Quick Start
 
-Follow **[`SET-UP.md`](./SET-UP.md)** (human guide, `0.4 → 0.5` upgrade steps, & single copy-paste prompt for any coding agent: *"Set up Aquila in this repo following `<url>/SET-UP.md`"*) to bootstrap Aquila `0.5.20261218`, configure the background `aquila-cteo` executor, and generate the interactive **Aquila Command Center** (`aquila-map.html`).
+Follow **[`SET-UP.md`](./SET-UP.md)** (human guide, `0.5 → 0.6` upgrade steps, & single copy-paste prompt for any coding agent: *"Set up Aquila in this repo following `<url>/SET-UP.md`"*) to bootstrap Aquila `0.6.20261226`, configure the background `aquila-cteo` executor, and generate the interactive **Aquila Command Center** (`aquila-map.html`).
 
 ## Versioning & Repository Structure (`<major>.<minor>.<YYYYMMDDXX>`)
 
 Aquila versions follow **`<major>.<minor>.<YYYYMMDDXX>`** (`YYYY + MM + DD + XX`, where `XX` is a two-digit sequential number `01`, `02`, ... or `YYYYMMDD` when single-release). Active specifications and tooling live directly in clean, unversioned folders (`protocol/` and `packages/aquila-command-center/`), while historical releases are preserved via immutable Git tags (and on-demand `release/<major>.<minor>` branches if an older release ever needs a patch):
 
-- **`0.5.20261218`** *(Current)* — Adds the zero-dependency deterministic contract reader skill (**`aquila-read`**, auto-switching between `mode: full` and `mode: level-1` + sublevel capability manifest with `--slices` / `--capabilities` drill-down), folds outcome-focused **Product Purposes** directly onto the **`aquila-cto`** radar (dropping standalone CPO agent/loop assumptions and renaming the Command Center screen to **Purposes**), and introduces the **`cto-mailbox/`** (`inbox/`, `outbox/`, `archive/`) bounded-turn async extension hook with a `turn >= max_turns` HITL circuit breaker.
+- **`0.6.20261226`** *(Current)* — Introduces progressive **Use Cases** inside `aquila-purposes.md` (`Purposes [Why] -> Optional Use Cases [What] -> Slices & Capabilities [How]`): unlimited Purpose nesting paired with cross-slice `use_cases` (`id`, `title`, `summary`, optional `actor` validated against optional top-level `actors`, and optional `acceptance` checklists for App Owners, QA, and `cto-mailbox` Persona drivers), `Use Case (M) <-> (N) Capability` reuse via capability `use_cases:` frontmatter, and a **single unified `own_capabilities` rule** (Day-1 bare leaf Purposes default to `true` for zero-ceremony adoption; Purposes with `children` or `use_cases` default to `false` and fail the linter on direct capability `purposes:` links).
+- **`v0.5.20261218`** *(Git tag)* — Adds the zero-dependency deterministic contract reader skill (**`aquila-read`**, auto-switching between `mode: full` and `mode: level-1` + sublevel capability manifest with `--slices` / `--capabilities` drill-down), folds outcome-focused **Product Purposes** directly onto the **`aquila-cto`** radar (dropping standalone CPO agent/loop assumptions and renaming the Command Center screen to **Purposes**), and introduces the **`cto-mailbox/`** (`inbox/`, `outbox/`, `archive/`) bounded-turn async extension hook with a `turn >= max_turns` HITL circuit breaker.
 - **`v0.4.2026113002`** *(Git tag)* — Introduces `<major>.<minor>.<YYYYMMDDXX>` multi-release daily numbering and refines the **Aquila Command Center** with calm informational **Slice**, **Capability**, and **Purpose** pages, uniform hierarchical breadcrumbs, explicit Slice **Family** inspection (*Parent*, *Siblings*, *Children*), a dedicated **Execution Queue** screen, and full-scale commerce & enterprise showcases (`showcases/`).
 - **`v0.4.20261130`** *(Git tag)* — Nestable **Product Purposes** (`aquila-purposes.md`, replacing flat `aquila-intentions.md`): arbitrary YAML `children` hierarchy, configurable `default_own_capabilities` + per-parent `own_capabilities` overrides, and recursive unique capability/slice rollup counts.
 - **`v0.3.20261129`** *(Git tag)* — Standalone React **Aquila Command Center** (`packages/aquila-command-center/`): automatic architectural-tier CTO SVG topology map with animated dependency edges, value-traceability graph, `CTO → CTEO` execution queue explorer, Governance & DB Ownership Atlas, extensible `AquilaDiagramPlugin` API, single-file offline `aquila-map.html` generator, and unversioned `protocol/` layout.
@@ -19,7 +20,7 @@ Aquila versions follow **`<major>.<minor>.<YYYYMMDDXX>`** (`YYYY + MM + DD + XX`
 
 ---
 
-## Adopting Aquila (`0.5.20261218`) in Any Repo (Old or New)
+## Adopting Aquila (`0.6.20261226`) in Any Repo (Old or New)
 
 1. Copy [`protocol/aquila-rules-repo-lite.md`](./protocol/aquila-rules-repo-lite.md) to `<repo>/aquila-rules.md` and fill out `## 1. Project Stack Adapter`.
 2. Create `aquila-slices/`, `aquila-libraries/`, `agentic-development/development-queue/{queue,in-progress,completed,human-in-the-loop}/`, and `agentic-development/cto-mailbox/{inbox,outbox,archive}/` in `<repo>` (plus an optional root `aquila-purposes.md` from [`protocol/templates/aquila-purposes-template.md`](./protocol/templates/aquila-purposes-template.md)).

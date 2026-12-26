@@ -3,9 +3,10 @@ capability: sync_catalog_availability
 title: "Reserve Order Stock & Publish Catalog Updates"
 slice: product_catalog
 summary: "Exposes a clean parent facade for checkout stock reservations and synchronizes product mutations to the search index."
+use_cases:
+  - publish-catalog-updates
 purposes:
   - real-time-stock
-  - browse-catalog
 exports: [reserveOrderItems, publishProductUpdate]
 calls:
   - slice: inventory_ledger

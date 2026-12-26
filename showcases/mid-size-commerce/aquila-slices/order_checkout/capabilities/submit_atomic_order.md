@@ -3,8 +3,8 @@ capability: submit_atomic_order
 title: "Submit Atomic Order Placement Saga"
 slice: order_checkout
 summary: "Executes the idempotent checkout saga: verifies principal, locks catalog prices and stock, authorizes payment, enqueues shipment, and sends confirmation."
-purposes:
-  - place-order
+use_cases:
+  - complete-verified-checkout
 exports: [placeOrder, getOrderById]
 calls:
   - slice: identity_access

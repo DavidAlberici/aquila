@@ -3,8 +3,10 @@ capability: calculate_discounts
 title: "Evaluate Cart Promotions & Preview Coupons"
 slice: promo_pricing
 summary: "Validates coupon eligibility windows, minimum spend thresholds, and computes exact minor-unit discount breakdowns."
-purposes:
-  - apply-promotions
+use_cases:
+  - redeem-coupon-and-tier-discounts
+  - build-persistent-cart
+  - complete-verified-checkout
 exports: [evaluateCartPromotions, previewCouponCode]
 calls: []
 ---

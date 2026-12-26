@@ -6,7 +6,7 @@ export type DetailSubView = 'overview' | 'internals';
 export type AquilaRoute =
   | { screen: 'cto'; nodeId?: string | null }
   | { screen: 'purposes' }
-  | { screen: 'purpose'; purposeId: string }
+  | { screen: 'purpose'; purposeId: string; useCaseId?: string | null }
   | { screen: 'queue'; workOrderId?: string | null }
   | { screen: 'governance' }
   | { screen: 'slice'; sliceName: string; subView: DetailSubView }
@@ -20,7 +20,9 @@ export function serializeRoute(route: AquilaRoute): string {
     case 'purposes':
       return '#purposes';
     case 'purpose':
-      return `#purpose/${encodeURIComponent(route.purposeId)}`;
+      return route.useCaseId
+        ? `#purpose/${encodeURIComponent(route.purposeId)}?uc=${encodeURIComponent(route.useCaseId)}`
+        : `#purpose/${encodeURIComponent(route.purposeId)}`;
     case 'queue':
       return route.workOrderId ? `#queue?wo=${encodeURIComponent(route.workOrderId)}` : '#queue';
     case 'governance':
@@ -64,12 +66,16 @@ export function parseHashToRoute(rawHash: string): AquilaRoute | null {
   if (head === 'purposes' || head === 'cpo') {
     const legacyPurpose = params.get('purpose') || segments[1] || null;
     if (legacyPurpose) {
-      return { screen: 'purpose', purposeId: legacyPurpose };
+      return { screen: 'purpose', purposeId: legacyPurpose, useCaseId: params.get('uc') || null };
     }
     return { screen: 'purposes' };
   }
   if (head === 'purpose' && segments[1]) {
-    return { screen: 'purpose', purposeId: segments[1] };
+    return {
+      screen: 'purpose',
+      purposeId: segments[1],
+      useCaseId: params.get('uc') || segments[2] || null,
+    };
   }
   if (head === 'queue') {
     return { screen: 'queue', workOrderId: params.get('wo') || segments[1] || null };
@@ -116,6 +122,11 @@ export function describeRoute(route: AquilaRoute, model: AquilaModel | null): st
     case 'purpose': {
       const p = model?.purposes.find((x) => x.id === route.purposeId);
       const title = p ? p.title : formatEntityTitle(route.purposeId);
+      if (route.useCaseId) {
+        const uc = p?.useCases.find((u) => u.id === route.useCaseId);
+        const ucTitle = uc ? uc.title : formatEntityTitle(route.useCaseId);
+        return `Purpose: ${title} · ${ucTitle}`;
+      }
       return `Purpose: ${title}`;
     }
     case 'queue':

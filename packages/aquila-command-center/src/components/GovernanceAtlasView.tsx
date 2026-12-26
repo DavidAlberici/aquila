@@ -34,8 +34,8 @@ export const GovernanceAtlasView: React.FC<Props> = ({
               Aquila v{model.meta.aquilaVersion} Architectural Governance Linter
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Validates family call symmetry, unique 5-char database prefixes, symbol export parity, and mandatory H2
-              contract headings
+              Validates family call symmetry, unique 5-char database prefixes, symbol export parity, mandatory H2
+              contract headings, global Purpose/Use Case IDs, and unified own_capabilities rules
             </div>
           </div>
           <span
@@ -51,7 +51,8 @@ export const GovernanceAtlasView: React.FC<Props> = ({
 
         {model.diagnostics.length === 0 ? (
           <div className="aq-card" style={{ color: 'var(--success)', fontWeight: 600 }}>
-            All {model.meta.stats.slices} vertical slices, {model.meta.stats.capabilities} capabilities, and{' '}
+            All {model.meta.stats.purposes} purposes, {model.meta.stats.useCases} use cases,{' '}
+            {model.meta.stats.slices} vertical slices, {model.meta.stats.capabilities} capabilities, and{' '}
             {model.meta.stats.libraries} horizontal libraries satisfy every Aquila {model.meta.aquilaVersion} invariant.
           </div>
         ) : (

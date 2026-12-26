@@ -1,5 +1,5 @@
 /**
- * Aquila 0.5.20261218 Zero-Dependency Repository Scanner & Governance Linter
+ * Aquila 0.6.20261226 Zero-Dependency Repository Scanner & Governance Linter
  *
  * Pure Node ESM module with zero external dependencies so it can run standalone
  * in CI, inside Vite dev middleware, or via the CLI generator.
@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const AQUILA_VERSION = '0.5.20261218';
+export const AQUILA_VERSION = '0.6.20261226';
 export const POLICY_PRESETS = ['fully-automated', 'migration-gated', 'plan-gated', 'locked'];
 
 function stripInlineComment(line) {
@@ -426,6 +426,7 @@ const UPPER_ACRONYMS = new Set([
   'psp',
   'sku',
   'vat',
+  'kyc',
 ]);
 
 function slugToTitle(slug) {
@@ -619,9 +620,14 @@ export function scanRepository(targetPath) {
   }
 
   const catalogPurposes = new Map();
+  const catalogUseCases = new Map();
+  const seenProductIds = new Map(); // id -> 'purpose' | 'use_case'
   let hasPurposesCatalog = false;
   let purposesVision = '';
   let defaultOwnCapabilities = false;
+  let declaredActors = [];
+  let hasDeclaredActors = false;
+  const discoveredActorsSet = new Set();
 
   const activeCatalogPath = fs.existsSync(purposesFile)
     ? purposesFile
@@ -637,7 +643,7 @@ export function scanRepository(targetPath) {
         'warning',
         'LEGACY_INTENTIONS_CATALOG',
         'aquila-intentions.md',
-        'aquila-intentions.md is deprecated in Aquila 0.4; rename to aquila-purposes.md with top-level "purposes:".',
+        'aquila-intentions.md is deprecated; rename to aquila-purposes.md with top-level "purposes:".',
       );
     }
     const parsed = parseMarkdownFile(activeCatalogPath);
@@ -645,6 +651,13 @@ export function scanRepository(targetPath) {
     if (typeof parsed.frontmatter.default_own_capabilities === 'boolean') {
       defaultOwnCapabilities = parsed.frontmatter.default_own_capabilities;
     }
+    if (Array.isArray(parsed.frontmatter.actors)) {
+      declaredActors = normalizeStringArray(parsed.frontmatter.actors);
+      hasDeclaredActors = declaredActors.length > 0;
+      for (const a of declaredActors) discoveredActorsSet.add(a);
+    }
+    const declaredActorsSet = new Set(declaredActors);
+
     const rawRootList = Array.isArray(parsed.frontmatter.purposes)
       ? parsed.frontmatter.purposes
       : Array.isArray(parsed.frontmatter.intentions)
@@ -660,15 +673,16 @@ export function scanRepository(targetPath) {
         if (!id) continue;
         const code = codePrefix ? `${codePrefix}.${localIdx}` : `P-${localIdx}`;
 
-        if (catalogPurposes.has(id)) {
+        if (seenProductIds.has(id)) {
           pushDiag(
             'error',
             'DUPLICATE_PURPOSE_ID',
             `purpose:${id}`,
-            `Duplicate purpose id "${id}" in ${path.basename(activeCatalogPath)}.`,
+            `Duplicate id "${id}" (already declared as ${seenProductIds.get(id)}) in ${path.basename(activeCatalogPath)}.`,
           );
           continue;
         }
+        seenProductIds.set(id, 'purpose');
 
         const title = item.title ? String(item.title).trim() : slugToTitle(id);
         const summary = item.summary ? String(item.summary).trim() : '';
@@ -685,17 +699,82 @@ export function scanRepository(targetPath) {
         const validChildNodes = rawChildren.filter((ch) => ch && typeof ch === 'object' && ch.id);
         const hasChildren = validChildNodes.length > 0;
 
-        let ownCapabilities = true;
-        if (hasChildren) {
-          ownCapabilities =
-            typeof item.own_capabilities === 'boolean' ? item.own_capabilities : defaultOwnCapabilities;
-        } else if (item.own_capabilities === false) {
-          pushDiag(
-            'warning',
-            'INVALID_LEAF_OWN_CAPABILITIES',
-            `purpose:${id}`,
-            'Leaf purpose has no children and cannot set own_capabilities: false; treating as true.',
-          );
+        const rawUseCases = Array.isArray(item.use_cases) ? item.use_cases : [];
+        const validUseCaseNodes = rawUseCases.filter((uc) => uc && typeof uc === 'object' && uc.id);
+        const parsedUseCases = [];
+
+        let ucLocalIdx = 0;
+        for (const ucItem of validUseCaseNodes) {
+          const ucId = String(ucItem.id).trim();
+          if (!ucId) continue;
+          ucLocalIdx++;
+          if (seenProductIds.has(ucId)) {
+            pushDiag(
+              'error',
+              'DUPLICATE_USE_CASE_ID',
+              `use_case:${ucId}`,
+              `Duplicate id "${ucId}" (already declared as ${seenProductIds.get(ucId)}) in ${path.basename(activeCatalogPath)}.`,
+            );
+            continue;
+          }
+          seenProductIds.set(ucId, 'use_case');
+
+          const ucTitle = ucItem.title ? String(ucItem.title).trim() : slugToTitle(ucId);
+          const ucSummary = ucItem.summary ? String(ucItem.summary).trim() : '';
+          if (ucSummary.length > 300) {
+            pushDiag(
+              'warning',
+              'SUMMARY_TOO_LONG',
+              `use_case:${ucId}`,
+              `Summary exceeds 300 chars (${ucSummary.length}).`,
+            );
+          }
+
+          const rawActor =
+            ucItem.actor !== undefined && ucItem.actor !== null && String(ucItem.actor).trim() !== ''
+              ? String(ucItem.actor).trim()
+              : null;
+
+          if (rawActor) {
+            if (hasDeclaredActors && !declaredActorsSet.has(rawActor)) {
+              pushDiag(
+                'error',
+                'UNKNOWN_USE_CASE_ACTOR',
+                `use_case:${ucId}`,
+                `Actor "${rawActor}" is not listed in top-level "actors" ([${declaredActors.join(', ')}]) in ${path.basename(activeCatalogPath)}.`,
+              );
+            }
+            discoveredActorsSet.add(rawActor);
+          }
+
+          const acceptance = normalizeStringArray(ucItem.acceptance);
+          const ucEntry = {
+            id: ucId,
+            code: `${code}-UC${ucLocalIdx}`,
+            purposeId: id,
+            title: ucTitle,
+            summary: ucSummary,
+            actor: rawActor,
+            acceptance,
+            enablingCapabilities: [],
+            enablingSliceNames: [],
+          };
+          parsedUseCases.push(ucEntry);
+          catalogUseCases.set(ucId, ucEntry);
+        }
+
+        const hasUseCases = parsedUseCases.length > 0;
+
+        // Unified `own_capabilities` single-gate rule (`0.6.20261226`):
+        // - Explicit `own_capabilities: true | false` always governs.
+        // - Purposes with `children` or `use_cases` default to `defaultOwnCapabilities` (`false`).
+        // - Bare leaf Purposes (no `children` and no `use_cases`) default to `true`.
+        let ownCapabilities;
+        if (typeof item.own_capabilities === 'boolean') {
+          ownCapabilities = item.own_capabilities;
+        } else if (hasChildren || hasUseCases) {
+          ownCapabilities = defaultOwnCapabilities;
+        } else {
           ownCapabilities = true;
         }
 
@@ -710,6 +789,7 @@ export function scanRepository(targetPath) {
           ancestors,
           own_capabilities: ownCapabilities,
           source: 'catalog',
+          useCases: parsedUseCases,
         };
         catalogPurposes.set(id, entry);
 
@@ -819,6 +899,7 @@ export function scanRepository(targetPath) {
             );
           }
           const rawPurposes = hasPurposesField ? cfm.purposes : cfm.intentions;
+          const rawUseCases = Array.isArray(cfm.use_cases) ? cfm.use_cases : [];
           const cleanedCapBody = stripHtmlCommentsOutsideFences(cp.body)
             .replace(/^#\s+.+(?:\n+|$)/, '')
             .trim();
@@ -828,6 +909,8 @@ export function scanRepository(targetPath) {
             slice: cfm.slice ? String(cfm.slice).trim() : sliceName,
             summary: cfm.summary ? String(cfm.summary).trim() : '',
             purposes: normalizeStringArray(rawPurposes),
+            useCases: normalizeStringArray(rawUseCases),
+            resolvedPurposes: [],
             exports: normalizeStringArray(cfm.exports),
             calls: normalizeCalls(cfm.calls),
             isPlanOnly: capFile.endsWith('-plan.md'),
@@ -844,8 +927,13 @@ export function scanRepository(targetPath) {
               pushDiag('warning', 'MISSING_HEADING', `capability:${sliceName}/${slug}`, `Missing mandatory H2 heading "## ${reqH}".`);
             }
           }
-          if (capObj.purposes.length === 0) {
-            pushDiag('error', 'MISSING_PURPOSES', `capability:${sliceName}/${slug}`, 'Capability must declare >= 1 purpose in frontmatter "purposes".');
+          if (capObj.purposes.length === 0 && capObj.useCases.length === 0) {
+            pushDiag(
+              'error',
+              'MISSING_PURPOSES',
+              `capability:${sliceName}/${slug}`,
+              'Capability must declare >= 1 product link in frontmatter "use_cases" and/or "purposes".',
+            );
           }
           if (capObj.slice !== sliceName) {
             pushDiag('error', 'CAPABILITY_SLICE_MISMATCH', `capability:${sliceName}/${slug}`, `Frontmatter slice "${capObj.slice}" != "${sliceName}".`);
@@ -954,6 +1042,8 @@ export function scanRepository(targetPath) {
   for (const [id, entry] of catalogPurposes.entries()) {
     purposesMap.set(id, {
       ...entry,
+      totalUseCaseCount: entry.useCases.length,
+      actors: [],
       directCapabilities: [],
       enablingCapabilities: [],
       enablingSliceNames: [],
@@ -963,9 +1053,57 @@ export function scanRepository(targetPath) {
   let derivedCount = Array.from(catalogPurposes.values()).filter((p) => p.parent === null).length;
   for (const s of slices) {
     for (const cap of s.capabilities) {
-      const capPurposeSet = new Set(cap.purposes);
       const capRef = `${s.slice}/${cap.capability}`;
+      const capPurposeSet = new Set(cap.purposes);
+      const resolvedPurposeSet = new Set();
+      const useCaseOwningPurposes = new Set();
+
+      // 1. Validate & attach `use_cases` links (`Use Case (M) <-> (N) Capability`)
+      for (const ucSlug of cap.useCases) {
+        if (purposesMap.has(ucSlug)) {
+          pushDiag(
+            'error',
+            'PURPOSE_REFERENCED_AS_USE_CASE',
+            `capability:${capRef}`,
+            `"${ucSlug}" is a Purpose in aquila-purposes.md, not a Use Case; reference one of its use_cases (or move it to "purposes" if own_capabilities is true).`,
+          );
+          continue;
+        }
+        const ucEntry = catalogUseCases.get(ucSlug);
+        if (!ucEntry) {
+          pushDiag(
+            'error',
+            'UNKNOWN_USE_CASE',
+            `capability:${capRef}`,
+            hasPurposesCatalog
+              ? `Use case "${ucSlug}" is not declared under any purpose in aquila-purposes.md.`
+              : `Capability declares use_case "${ucSlug}" without an aquila-purposes.md catalog.`,
+          );
+          continue;
+        }
+        if (!ucEntry.enablingCapabilities.includes(capRef)) {
+          ucEntry.enablingCapabilities.push(capRef);
+        }
+        if (!ucEntry.enablingSliceNames.includes(s.slice)) {
+          ucEntry.enablingSliceNames.push(s.slice);
+        }
+        resolvedPurposeSet.add(ucEntry.purposeId);
+        useCaseOwningPurposes.add(ucEntry.purposeId);
+      }
+
+      // 2. Validate & attach `purposes` links (enforcing unified `own_capabilities` single-gate rule)
       for (const purposeSlug of cap.purposes) {
+        if (catalogUseCases.has(purposeSlug)) {
+          const uc = catalogUseCases.get(purposeSlug);
+          pushDiag(
+            'error',
+            'USE_CASE_REFERENCED_AS_PURPOSE',
+            `capability:${capRef}`,
+            `"${purposeSlug}" is a Use Case under purpose "${uc.purposeId}", not a Purpose; list it under frontmatter "use_cases" instead of "purposes".`,
+          );
+          continue;
+        }
+
         if (!purposesMap.has(purposeSlug)) {
           if (hasPurposesCatalog) {
             pushDiag(
@@ -987,6 +1125,9 @@ export function scanRepository(targetPath) {
             ancestors: [],
             own_capabilities: true,
             source: 'derived',
+            useCases: [],
+            totalUseCaseCount: 0,
+            actors: [],
             directCapabilities: [],
             enablingCapabilities: [],
             enablingSliceNames: [],
@@ -994,14 +1135,28 @@ export function scanRepository(targetPath) {
         }
 
         const entry = purposesMap.get(purposeSlug);
-        if (entry.children.length > 0 && !entry.own_capabilities) {
+        if (!entry.own_capabilities) {
+          const reason =
+            entry.useCases.length > 0
+              ? `defines use_cases ([${entry.useCases.map((u) => u.id).join(', ')}]) and has own_capabilities: false; link capability via "use_cases" instead of "purposes"`
+              : entry.children.length > 0
+                ? 'has child purposes and own_capabilities: false; attach capabilities to its child purposes or use_cases'
+                : 'sets own_capabilities: false; define use_cases (or child purposes) before attaching capabilities';
           pushDiag(
             'error',
-            'DIRECT_CAPABILITY_ON_GROUP_PURPOSE',
+            'DIRECT_CAPABILITY_ON_DISALLOWED_PURPOSE',
             `capability:${capRef}`,
-            `Purpose "${purposeSlug}" has children and own_capabilities: false; attach capabilities to its child purposes (or set own_capabilities: true).`,
+            `Purpose "${purposeSlug}" ${reason} (or set own_capabilities: true).`,
+          );
+        } else if (useCaseOwningPurposes.has(purposeSlug)) {
+          pushDiag(
+            'warning',
+            'REDUNDANT_ANCESTOR_PURPOSE',
+            `capability:${capRef}`,
+            `Capability already links to a use_case owned by purpose "${purposeSlug}"; owning purposes are inferred automatically.`,
           );
         }
+
         for (const anc of entry.ancestors) {
           if (capPurposeSet.has(anc)) {
             pushDiag(
@@ -1012,26 +1167,67 @@ export function scanRepository(targetPath) {
             );
           }
         }
+
         if (!entry.directCapabilities.includes(capRef)) {
           entry.directCapabilities.push(capRef);
         }
+        resolvedPurposeSet.add(purposeSlug);
       }
+
+      // Check if any ancestor of a linked `use_case`'s purpose was redundantly listed in `purposes`
+      for (const ucPurposeId of useCaseOwningPurposes) {
+        const ownerEntry = purposesMap.get(ucPurposeId);
+        if (!ownerEntry) continue;
+        for (const anc of ownerEntry.ancestors) {
+          if (capPurposeSet.has(anc)) {
+            pushDiag(
+              'warning',
+              'REDUNDANT_ANCESTOR_PURPOSE',
+              `capability:${capRef}`,
+              `Capability links to a use_case under "${ucPurposeId}" and also lists ancestor purpose "${anc}"; ancestors roll up automatically.`,
+            );
+          }
+        }
+      }
+
+      cap.resolvedPurposes = Array.from(resolvedPurposeSet);
     }
   }
 
   const computeRollup = (purposeId, visiting = new Set()) => {
     const entry = purposesMap.get(purposeId);
-    if (!entry) return [];
-    if (visiting.has(purposeId)) return entry.directCapabilities;
+    if (!entry) return { caps: [], useCaseCount: 0, actors: [] };
+    if (visiting.has(purposeId)) {
+      return {
+        caps: entry.directCapabilities,
+        useCaseCount: entry.useCases.length,
+        actors: [],
+      };
+    }
     visiting.add(purposeId);
 
     const capSet = new Set(entry.directCapabilities);
-    for (const childId of entry.children) {
-      for (const cr of computeRollup(childId, visiting)) {
+    const actorSet = new Set();
+    let totalUseCaseCount = entry.useCases.length;
+
+    for (const uc of entry.useCases) {
+      if (uc.actor) actorSet.add(uc.actor);
+      for (const cr of uc.enablingCapabilities) {
         capSet.add(cr);
       }
     }
+
+    for (const childId of entry.children) {
+      const childRollup = computeRollup(childId, visiting);
+      totalUseCaseCount += childRollup.useCaseCount;
+      for (const cr of childRollup.caps) capSet.add(cr);
+      for (const act of childRollup.actors) actorSet.add(act);
+    }
+
     entry.enablingCapabilities = Array.from(capSet);
+    entry.totalUseCaseCount = totalUseCaseCount;
+    entry.actors = Array.from(actorSet);
+
     const sliceSet = new Set();
     for (const cr of entry.enablingCapabilities) {
       const [sl] = cr.split('/');
@@ -1039,7 +1235,11 @@ export function scanRepository(targetPath) {
     }
     entry.enablingSliceNames = Array.from(sliceSet);
     visiting.delete(purposeId);
-    return entry.enablingCapabilities;
+    return {
+      caps: entry.enablingCapabilities,
+      useCaseCount: entry.totalUseCaseCount,
+      actors: entry.actors,
+    };
   };
 
   for (const id of purposesMap.keys()) {
@@ -1048,7 +1248,9 @@ export function scanRepository(targetPath) {
   }
   for (const id of purposesMap.keys()) {
     const p = purposesMap.get(id);
-    if (p.enablingCapabilities.length === 0 && p.directCapabilities.length > 0) computeRollup(id);
+    if (p.enablingCapabilities.length === 0 && (p.directCapabilities.length > 0 || p.useCases.length > 0)) {
+      computeRollup(id);
+    }
   }
 
   const queueItems = [];
@@ -1115,9 +1317,11 @@ export function scanRepository(targetPath) {
       generatedAt: new Date().toISOString(),
       purposesVision,
       defaultOwnCapabilities,
+      actors: Array.from(discoveredActorsSet),
       stackSummary,
       stats: {
         purposes: purposesMap.size,
+        useCases: catalogUseCases.size,
         slices: slices.length,
         libraries: libraries.length,
         capabilities: slices.reduce((acc, s) => acc + s.capabilities.length, 0),

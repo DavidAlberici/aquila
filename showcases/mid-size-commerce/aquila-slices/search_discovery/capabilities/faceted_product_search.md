@@ -3,8 +3,8 @@ capability: faceted_product_search
 title: "Instant Full-Text & Faceted Catalog Search"
 slice: search_discovery
 summary: "Provides typo-tolerant keyword search, facet counting, document indexing, and the interactive storefront filter bar."
-purposes:
-  - search-products
+use_cases:
+  - filter-products-by-facets
 exports: [queryCatalogSearch, indexProductDocument, SearchFilterBar]
 calls: []
 ---

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aquila Deterministic Contract Reader (`0.5.20261218`)
+ * Aquila Deterministic Contract Reader (`0.6.20261226`)
  * Zero-dependency Node.js ESM script for `aquila-read`.
  *
  * Strictly enforces the Aquila Blindfold: reads ONLY Aquila contract `.md` files
@@ -29,6 +29,7 @@ function printUsage() {
 Options:
   --repo <path>                  Target Aquila repository root (defaults to cwd)
   --slices <s1,s2>               Drill into capabilities/*.md for specific slice(s)
+  --use-cases <uc1,uc2>          Drill into capabilities/*.md linked to specific use case(s)
   --capabilities <slice/cap,...> Drill into specific capability contract(s)
   --frontmatter-only             Emit YAML frontmatter + H1/H2 headings only
   --max-kb <number>              Soft threshold in KB for full load & level warnings (default: 100)
@@ -52,6 +53,7 @@ function parseCsvFlag(rawValues) {
 function parseArgs(argv) {
   let repoPath = null;
   const rawSlices = [];
+  const rawUseCases = [];
   const rawCapabilities = [];
   let frontmatterOnly = false;
   let maxKb = DEFAULT_MAX_KB;
@@ -72,6 +74,10 @@ function parseArgs(argv) {
       rawSlices.push(argv[++i]);
     } else if (arg.startsWith('--slices=')) {
       rawSlices.push(arg.slice('--slices='.length));
+    } else if (arg === '--use-cases' && argv[i + 1]) {
+      rawUseCases.push(argv[++i]);
+    } else if (arg.startsWith('--use-cases=')) {
+      rawUseCases.push(arg.slice('--use-cases='.length));
     } else if (arg === '--capabilities' && argv[i + 1]) {
       rawCapabilities.push(argv[++i]);
     } else if (arg.startsWith('--capabilities=')) {
@@ -113,6 +119,7 @@ function parseArgs(argv) {
     help,
     repoRoot: path.resolve(repoPath || process.cwd()),
     slicesFilter: parseCsvFlag(rawSlices),
+    useCasesFilter: parseCsvFlag(rawUseCases),
     capabilitiesFilter: parseCsvFlag(rawCapabilities),
     frontmatterOnly,
     thresholdBytes: thresholdBytesOverride ?? Math.round(maxKb * 1024),
@@ -139,16 +146,8 @@ function readContractEntry(repoRoot, absPath) {
   };
 }
 
-function extractSimpleFrontmatterField(content, key) {
-  const normalized = content.replace(/\r\n/g, '\n');
-  if (!normalized.startsWith('---\n')) return null;
-  const endIdx = normalized.indexOf('\n---', 4);
-  if (endIdx === -1) return null;
-  const fmBlock = normalized.slice(4, endIdx);
-  const regex = new RegExp(`^${key}\\s*:\\s*(.*)$`, 'm');
-  const match = fmBlock.match(regex);
-  if (!match) return null;
-  let val = match[1].replace(/\s+#.*$/, '').trim();
+function cleanScalarToken(raw) {
+  let val = String(raw || '').replace(/\s+#.*$/, '').trim();
   if (
     (val.startsWith('"') && val.endsWith('"')) ||
     (val.startsWith("'") && val.endsWith("'"))
@@ -157,6 +156,65 @@ function extractSimpleFrontmatterField(content, key) {
   }
   if (!val || val === 'null' || val === '~') return null;
   return val;
+}
+
+function extractFrontmatterBlock(content) {
+  const normalized = content.replace(/\r\n/g, '\n');
+  if (!normalized.startsWith('---\n')) return null;
+  const endIdx = normalized.indexOf('\n---', 4);
+  if (endIdx === -1) return null;
+  return normalized.slice(4, endIdx);
+}
+
+function extractSimpleFrontmatterField(content, key) {
+  const fmBlock = extractFrontmatterBlock(content);
+  if (!fmBlock) return null;
+  const regex = new RegExp(`^${key}\\s*:\\s*(.*)$`, 'm');
+  const match = fmBlock.match(regex);
+  if (!match) return null;
+  return cleanScalarToken(match[1]);
+}
+
+function extractFrontmatterStringList(content, key) {
+  const fmBlock = extractFrontmatterBlock(content);
+  if (!fmBlock) return [];
+  const lines = fmBlock.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const m = line.match(new RegExp(`^(\\s*)${key}\\s*:\\s*(.*)$`));
+    if (!m) continue;
+    const keyIndent = m[1].length;
+    const inlineRest = m[2].replace(/\s+#.*$/, '').trim();
+    if (inlineRest.startsWith('[') && inlineRest.endsWith(']')) {
+      const inner = inlineRest.slice(1, -1).trim();
+      if (!inner) return [];
+      return inner
+        .split(',')
+        .map((x) => cleanScalarToken(x))
+        .filter(Boolean);
+    }
+    if (inlineRest) {
+      const single = cleanScalarToken(inlineRest);
+      return single ? [single] : [];
+    }
+    const items = [];
+    for (let j = i + 1; j < lines.length; j++) {
+      const sub = lines[j];
+      if (!sub.trim() || sub.trim().startsWith('#')) continue;
+      const subIndent = (sub.match(/^\s*/) ?? [''])[0].length;
+      const trimmed = sub.trim();
+      if (subIndent < keyIndent) break;
+      if (subIndent === keyIndent && !trimmed.startsWith('-')) break;
+      if (trimmed.startsWith('-')) {
+        const val = cleanScalarToken(trimmed.slice(1));
+        if (val) items.push(val);
+      } else {
+        break;
+      }
+    }
+    return items;
+  }
+  return [];
 }
 
 function extractFrontmatterAndHeadings(content) {
@@ -337,7 +395,15 @@ function discoverSlices(repoRoot) {
         for (const capName of capNames) {
           const capEntry = readContractEntry(repoRoot, path.join(capDir, capName));
           const slug = capName.replace(/\.md$/i, '');
-          capabilities.push({ ...capEntry, slug, slice: sliceName });
+          const useCases = extractFrontmatterStringList(capEntry.content, 'use_cases');
+          const purposes = extractFrontmatterStringList(capEntry.content, 'purposes');
+          capabilities.push({
+            ...capEntry,
+            slug,
+            slice: sliceName,
+            useCases,
+            purposes,
+          });
         }
       }
 
@@ -461,6 +527,16 @@ function renderYamlHeader({ mode, totalRepoBytes, returnedBytes, warnings, extra
   return lines.join('\n');
 }
 
+function formatManifestCapabilityEntry(cap) {
+  if (cap.useCases && cap.useCases.length > 0) {
+    return `${cap.fileName} [use_cases: ${cap.useCases.join(', ')}]`;
+  }
+  if (cap.purposes && cap.purposes.length > 0) {
+    return `${cap.fileName} [purposes: ${cap.purposes.join(', ')}]`;
+  }
+  return cap.fileName;
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
@@ -497,7 +573,9 @@ function main() {
   let manifestSection = '';
 
   const isDrillDown =
-    opts.slicesFilter.length > 0 || opts.capabilitiesFilter.length > 0;
+    opts.slicesFilter.length > 0 ||
+    opts.useCasesFilter.length > 0 ||
+    opts.capabilitiesFilter.length > 0;
 
   if (opts.frontmatterOnly) {
     extraFields.push(['frontmatter_only', 'true']);
@@ -526,6 +604,32 @@ function main() {
           continue;
         }
         for (const cap of target.capabilities) {
+          if (emittedPaths.has(cap.relPath)) continue;
+          emittedPaths.add(cap.relPath);
+          const rendered = renderFileSection(cap, opts.frontmatterOnly);
+          sections.push(rendered);
+          returnedContractBytes += opts.frontmatterOnly
+            ? Buffer.byteLength(rendered, 'utf8')
+            : cap.bytes;
+        }
+      }
+    }
+
+    if (opts.useCasesFilter.length > 0) {
+      extraFields.push([
+        'requested_use_cases',
+        `[${opts.useCasesFilter.map((u) => JSON.stringify(u)).join(', ')}]`,
+      ]);
+      const allCaps = slices.flatMap((s) => s.capabilities);
+      for (const reqUc of opts.useCasesFilter) {
+        const matched = allCaps.filter((c) => c.useCases.includes(reqUc));
+        if (matched.length === 0) {
+          warnings.push(
+            `No capabilities declare "${reqUc}" in frontmatter "use_cases".`,
+          );
+          continue;
+        }
+        for (const cap of matched) {
           if (emittedPaths.has(cap.relPath)) continue;
           emittedPaths.add(cap.relPath);
           const rendered = renderFileSection(cap, opts.frontmatterOnly);
@@ -607,12 +711,14 @@ function main() {
         : entry.bytes;
     }
 
-    const manifestLines = ['# SUBLEVEL MANIFEST (Not Loaded — Drill Down with --slices)'];
+    const manifestLines = [
+      '# SUBLEVEL MANIFEST (Not Loaded — Drill Down with --slices or --use-cases)',
+    ];
     for (const s of slices) {
       const countLabel = `${s.capabilities.length} ${s.capabilities.length === 1 ? 'capability' : 'capabilities'}`;
       const capList =
         s.capabilities.length > 0
-          ? s.capabilities.map((c) => c.fileName).join(', ')
+          ? s.capabilities.map((c) => formatManifestCapabilityEntry(c)).join(', ')
           : 'none';
       manifestLines.push(
         `- ${s.name} (${countLabel}, ${formatKb(s.capabilitiesBytes)} KB): ${capList}`,

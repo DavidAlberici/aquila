@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { AquilaModel } from '../types/aquila';
+import type { AquilaModel, AquilaUseCase } from '../types/aquila';
 import { computeTopologyLayout, type TopologyNodeKind } from '../utils/layoutTopology';
 import { MarkdownBlock } from './MarkdownBlock';
 
@@ -7,7 +7,7 @@ interface Props {
   model: AquilaModel;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
-  onSelectPurpose: (purposeId: string) => void;
+  onSelectPurpose: (purposeId: string, useCaseId?: string | null) => void;
   onOpenSlicePage: (sliceName: string) => void;
   onOpenCapabilityPage: (sliceName: string, capabilitySlug: string) => void;
 }
@@ -41,6 +41,15 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
     () => new Map(model.purposes.map((p) => [p.id, p])),
     [model.purposes],
   );
+  const useCaseById = useMemo(() => {
+    const map = new Map<string, AquilaUseCase>();
+    for (const p of model.purposes) {
+      for (const uc of p.useCases ?? []) {
+        map.set(uc.id, uc);
+      }
+    }
+    return map;
+  }, [model.purposes]);
   const [includeHostGlue, setIncludeHostGlue] = useState<boolean>(Boolean(model.hostGlue));
   const [showAllEdges, setShowAllEdges] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -709,25 +718,54 @@ export const CtoTopologyDashboard: React.FC<Props> = ({
                       {cap.capability}
                     </div>
                     <p style={{ margin: '0 0 8px', color: 'var(--muted)', fontSize: 12.5 }}>{cap.summary}</p>
-                    <div style={{ marginBottom: 8 }}>
-                      <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>Fulfills Product Purposes:</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                        {cap.purposes.map((purposeId) => {
-                          const p = purposeById.get(purposeId);
-                          return (
-                            <button
-                              key={purposeId}
-                              type="button"
-                              className="aq-pill aq-pill-btn"
-                              onClick={() => onSelectPurpose(purposeId)}
-                              title={`slug: ${purposeId}`}
-                            >
-                              🎯 {p ? p.title : purposeId}
-                            </button>
-                          );
-                        })}
+                    {(cap.useCases?.length ?? 0) > 0 && (
+                      <div style={{ marginBottom: 8 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>
+                          Fulfills Use Cases:
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                          {(cap.useCases ?? []).map((ucId) => {
+                            const uc = useCaseById.get(ucId);
+                            return (
+                              <button
+                                key={ucId}
+                                type="button"
+                                className="aq-pill aq-pill-btn"
+                                onClick={() => {
+                                  if (uc) onSelectPurpose(uc.purposeId, uc.id);
+                                }}
+                                title={uc ? `${uc.purposeId} / ${uc.id}` : ucId}
+                              >
+                                ✦ {uc ? uc.title : ucId}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    )}
+                    {cap.purposes.length > 0 && (
+                      <div style={{ marginBottom: 8 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 4 }}>
+                          Fulfills Product Purposes:
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                          {cap.purposes.map((purposeId) => {
+                            const p = purposeById.get(purposeId);
+                            return (
+                              <button
+                                key={purposeId}
+                                type="button"
+                                className="aq-pill aq-pill-btn"
+                                onClick={() => onSelectPurpose(purposeId)}
+                                title={`slug: ${purposeId}`}
+                              >
+                                🎯 {p ? p.title : purposeId}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     {cap.rulesAndEdgeCases && (
                       <details style={{ marginTop: 6 }}>
                         <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>

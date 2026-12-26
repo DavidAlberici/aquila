@@ -3,8 +3,8 @@ capability: manage_shopping_cart
 title: "Manage Persistent Shopping Cart & Mini-Cart"
 slice: cart_sessions
 summary: "Supports adding, updating, and clearing cart items with live sibling coupon preview and a slide-over mini-cart drawer."
-purposes:
-  - manage-cart
+use_cases:
+  - build-persistent-cart
 exports: [getActiveCart, upsertCartLine, clearCartAfterCheckout, MiniCartDrawer]
 calls:
   - slice: promo_pricing

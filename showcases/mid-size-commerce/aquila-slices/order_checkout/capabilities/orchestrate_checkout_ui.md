@@ -3,8 +3,8 @@ capability: orchestrate_checkout_ui
 title: "Checkout Flow & Order Confirmation UI"
 slice: order_checkout
 summary: "Renders the single-page checkout flow with live shipping rate selection, promo code entry, and post-purchase order confirmation."
-purposes:
-  - checkout-conversion
+use_cases:
+  - complete-verified-checkout
 exports: [CheckoutPage, OrderConfirmationPage]
 calls:
   - slice: cart_sessions

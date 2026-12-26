@@ -3,8 +3,9 @@ capability: process_payment_intents
 title: "Authorize, Capture & Refund Payment Intents"
 slice: billing_payments
 summary: "Coordinates tokenized PSP authorizations, settled captures, partial/full refunds, invoice triggering, and the customer billing portal UI."
-purposes:
-  - payment-capture
+use_cases:
+  - settle-and-refund-payments
+  - complete-verified-checkout
 exports: [authorizePaymentIntent, capturePaymentIntent, refundPayment, BillingPortalPage]
 calls:
   - slice: invoice_ledger

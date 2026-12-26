@@ -277,8 +277,8 @@ export const App: React.FC = () => {
   );
 
   const handleOpenPurpose = useCallback(
-    (purposeId: string) => {
-      navigateTo({ screen: 'purpose', purposeId });
+    (purposeId: string, useCaseId?: string | null) => {
+      navigateTo({ screen: 'purpose', purposeId, useCaseId: useCaseId ?? null });
     },
     [navigateTo],
   );
@@ -388,7 +388,9 @@ export const App: React.FC = () => {
             onClick={handleOpenPurposeList}
           >
             Purposes
-            <span className="aq-tab-badge">{st.purposes}</span>
+            <span className="aq-tab-badge">
+              {st.useCases > 0 ? `${st.purposes} · ${st.useCases} UC` : st.purposes}
+            </span>
           </button>
 
           <button
@@ -489,6 +491,7 @@ export const App: React.FC = () => {
           <PurposeDetailView
             model={model}
             purposeId={currentRoute.purposeId}
+            focusedUseCaseId={currentRoute.useCaseId ?? null}
             onBackToList={handleOpenPurposeList}
             onOpenPurpose={handleOpenPurpose}
             onOpenCapability={(sliceName, capSlug) =>
@@ -556,7 +559,7 @@ export const App: React.FC = () => {
             model={model}
             theme={theme}
             onNavigateToSlice={(sliceName) => handleOpenSlice(sliceName, 'overview')}
-            onNavigateToPurpose={handleOpenPurpose}
+            onNavigateToPurpose={(purposeId) => handleOpenPurpose(purposeId)}
           />
         )}
       </main>

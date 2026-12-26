@@ -6,4 +6,4 @@
 - **Host Glue Layer:** `src/App.tsx` (multi-tenant routing, SSO guards, cron triggers)
 - **Database & Migration Tooling:** `PostgreSQL` (strict `<5-char>_` table prefixes) + `Drizzle` + `Flyway`
 - **Test Command:** `npx vitest run <target_folder>`
-- **Aquila Version:** `0.5.20261218`
+- **Aquila Version:** `0.6.20261226`

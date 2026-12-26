@@ -3,8 +3,8 @@ capability: authorize_merchant_action
 title: "Authorize Merchant Console Action"
 slice: identity_access
 summary: "Verifies that an authenticated merchant staff principal holds the required RBAC permission before executing privileged back-office operations."
-purposes:
-  - merchant-rbac
+use_cases:
+  - govern-merchant-staff-roles
 exports: [requireMerchantPermission]
 calls:
   - slice: team_permissions

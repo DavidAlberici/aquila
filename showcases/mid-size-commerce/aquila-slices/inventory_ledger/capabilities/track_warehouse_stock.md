@@ -3,6 +3,9 @@ capability: track_warehouse_stock
 title: "Query Availability & Atomic Stock Reservations"
 slice: inventory_ledger
 summary: "Computes net sellable inventory per SKU and performs deadlock-free batch stock reservations with automatic TTL expiration."
+use_cases:
+  - inspect-product-availability
+  - complete-verified-checkout
 purposes:
   - real-time-stock
 exports: [getAvailableStock, reserveStockBatch, releaseReservation]

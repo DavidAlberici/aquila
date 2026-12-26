@@ -3,8 +3,8 @@ capability: evaluate_role_policies
 title: "Evaluate & Assign Merchant Role Policies"
 slice: team_permissions
 summary: "Resolves whether a staff member holds a specific permission key and provides a UI drawer for assigning merchant roles."
-purposes:
-  - merchant-rbac
+use_cases:
+  - govern-merchant-staff-roles
 exports: [checkMerchantPermission, assignMerchantRole, RoleMatrixDrawer]
 calls: []
 ---

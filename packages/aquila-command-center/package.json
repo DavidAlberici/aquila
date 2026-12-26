@@ -1,7 +1,7 @@
 {
   "name": "aquila-command-center",
-  "version": "0.5.0",
-  "description": "Standalone Aquila 0.5.20261218 React Command Center (CTO Topology Dashboard, Purposes List & Dedicated Purpose Pages, Execution Queue, Informational Slice & Capability Pages, Governance Atlas & Diagram Plugin API).",
+  "version": "0.6.0",
+  "description": "Standalone Aquila 0.6.20261226 React Command Center (CTO Topology Dashboard, Three-Altitude Purposes & Use Cases Views, Execution Queue, Informational Slice & Capability Pages, Governance Atlas & Diagram Plugin API).",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

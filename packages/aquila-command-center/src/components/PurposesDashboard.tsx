@@ -1,20 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import type { AquilaModel, AquilaPurpose } from '../types/aquila';
+import { formatEntityTitle } from '../utils/format';
 import { MarkdownBlock } from './MarkdownBlock';
 
 interface Props {
   model: AquilaModel;
-  onOpenPurpose: (purposeId: string) => void;
+  onOpenPurpose: (purposeId: string, useCaseId?: string | null) => void;
 }
 
 export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedActor, setSelectedActor] = useState<string>('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
 
   const hasNestedPurposes = useMemo(
     () => model.purposes.some((p) => p.children.length > 0),
     [model.purposes],
   );
+
+  const actors = model.meta.actors ?? [];
 
   const toggleCollapsed = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -32,10 +36,32 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
 
   const visiblePurposes = useMemo<AquilaPurpose[]>(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (q) {
+    const hasFilter = Boolean(q || selectedActor);
+
+    if (hasFilter) {
       const directMatches = new Set<string>();
       for (const p of model.purposes) {
-        if (p.title.toLowerCase().includes(q) || p.summary.toLowerCase().includes(q)) {
+        const actorMatch = !selectedActor || (p.actors ?? []).includes(selectedActor);
+        if (!actorMatch) continue;
+
+        const purposeTextMatch =
+          !q ||
+          p.title.toLowerCase().includes(q) ||
+          p.summary.toLowerCase().includes(q) ||
+          p.id.toLowerCase().includes(q);
+
+        const useCaseTextMatch =
+          !q ||
+          (p.useCases ?? []).some(
+            (uc) =>
+              uc.title.toLowerCase().includes(q) ||
+              uc.summary.toLowerCase().includes(q) ||
+              uc.id.toLowerCase().includes(q) ||
+              (uc.actor && uc.actor.toLowerCase().includes(q)) ||
+              uc.acceptance.some((acc) => acc.toLowerCase().includes(q)),
+          );
+
+        if (purposeTextMatch || useCaseTextMatch) {
           directMatches.add(p.id);
           for (const anc of p.ancestors) directMatches.add(anc);
         }
@@ -43,7 +69,9 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
       return model.purposes.filter((p) => directMatches.has(p.id));
     }
     return model.purposes.filter((p) => !p.ancestors.some((anc) => collapsedIds.has(anc)));
-  }, [model.purposes, collapsedIds, searchQuery]);
+  }, [model.purposes, collapsedIds, searchQuery, selectedActor]);
+
+  const isFiltering = Boolean(searchQuery.trim() || selectedActor);
 
   return (
     <div className="aq-doc-wrap">
@@ -70,12 +98,12 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
           }}
         >
           <div>
-            <div className="aq-doc-eyebrow">Purposes</div>
+            <div className="aq-doc-eyebrow">Purposes &amp; Use Cases</div>
             <h1 className="aq-doc-title" style={{ marginBottom: 6 }}>
               Product Purposes
             </h1>
             <p className="aq-doc-lead" style={{ fontSize: 14, color: 'var(--muted)' }}>
-              Select any product purpose to open its dedicated page with hierarchy, capabilities, and slices.
+              Explore high-level product outcomes, concrete user stories (use cases), and the capabilities that power them.
             </p>
           </div>
 
@@ -83,12 +111,16 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
             <input
               type="text"
               className="aq-input"
-              placeholder="Filter purposes..."
+              placeholder={
+                model.meta.stats.useCases > 0
+                  ? 'Filter purposes or use cases...'
+                  : 'Filter purposes...'
+              }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ minWidth: 220 }}
+              style={{ minWidth: 230 }}
             />
-            {hasNestedPurposes && !searchQuery.trim() && (
+            {hasNestedPurposes && !isFiltering && (
               <>
                 <button type="button" className="aq-btn" onClick={expandAll}>
                   Expand All
@@ -101,19 +133,72 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
           </div>
         </header>
 
+        {actors.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              flexWrap: 'wrap',
+              padding: '0 0 14px',
+              borderBottom: '1px solid var(--border)',
+              marginBottom: 14,
+            }}
+          >
+            <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginRight: 4 }}>
+              Actor:
+            </span>
+            <button
+              type="button"
+              className={`aq-pill aq-pill-btn ${selectedActor === '' ? 'active' : ''}`}
+              style={
+                selectedActor === ''
+                  ? { borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: 700 }
+                  : undefined
+              }
+              onClick={() => setSelectedActor('')}
+            >
+              All Actors
+            </button>
+            {actors.map((actor) => {
+              const active = selectedActor === actor;
+              return (
+                <button
+                  key={actor}
+                  type="button"
+                  className="aq-pill aq-pill-btn"
+                  style={
+                    active
+                      ? { borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: 700 }
+                      : undefined
+                  }
+                  onClick={() => setSelectedActor(active ? '' : actor)}
+                >
+                  {formatEntityTitle(actor)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <section className="aq-doc-section" style={{ paddingBottom: 0 }}>
           {visiblePurposes.length === 0 ? (
             <div style={{ color: 'var(--muted)', padding: '18px 0', fontSize: 13.5 }}>
               {model.purposes.length === 0
                 ? 'No product purposes declared in this repository.'
-                : `No purposes match "${searchQuery}".`}
+                : 'No purposes or use cases match the active filter.'}
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 8 }}>
               {visiblePurposes.map((item) => {
                 const hasChildren = item.children.length > 0;
-                const isCollapsed = collapsedIds.has(item.id) && !searchQuery.trim();
+                const isCollapsed = collapsedIds.has(item.id) && !isFiltering;
                 const indentPx = hasNestedPurposes ? item.depth * 24 : 0;
+                const ownUcCount = item.useCases?.length ?? 0;
+                const rollupUcCount = item.totalUseCaseCount ?? ownUcCount;
+                const directActors = Array.from(
+                  new Set((item.useCases ?? []).map((u) => u.actor).filter(Boolean)),
+                ) as string[];
 
                 return (
                   <div
@@ -174,8 +259,43 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
                           </button>
                         )}
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--fg)' }}>
-                            {item.title}
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--fg)' }}>
+                              {item.title}
+                            </span>
+                            {ownUcCount > 0 ? (
+                              <span
+                                className="aq-pill mono"
+                                style={{ fontSize: 10.5, color: 'var(--primary)' }}
+                              >
+                                {ownUcCount} {ownUcCount === 1 ? 'use case' : 'use cases'}
+                              </span>
+                            ) : (
+                              rollupUcCount > 0 && (
+                                <span
+                                  className="aq-pill mono"
+                                  style={{ fontSize: 10.5, color: 'var(--muted)' }}
+                                >
+                                  {rollupUcCount} {rollupUcCount === 1 ? 'use case' : 'use cases'}
+                                </span>
+                              )
+                            )}
+                            {directActors.map((act) => (
+                              <span
+                                key={act}
+                                className="aq-pill"
+                                style={{ fontSize: 10.5, color: 'var(--muted)' }}
+                              >
+                                {formatEntityTitle(act)}
+                              </span>
+                            ))}
                           </div>
                           {item.summary && (
                             <div

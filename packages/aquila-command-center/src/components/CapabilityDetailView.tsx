@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import type { AquilaModel, AquilaPurpose } from '../types/aquila';
+import type { AquilaModel, AquilaPurpose, AquilaUseCase } from '../types/aquila';
 import { formatEntityTitle, getSliceDisplayTitle } from '../utils/format';
 import type { DetailSubView } from '../utils/navigation';
 import { BreadcrumbBar } from './BreadcrumbBar';
@@ -12,7 +12,7 @@ interface Props {
   subView: DetailSubView;
   onChangeSubView: (subView: DetailSubView) => void;
   onOpenSlice: (sliceName: string, subView?: DetailSubView) => void;
-  onOpenPurpose: (purposeId: string) => void;
+  onOpenPurpose: (purposeId: string, useCaseId?: string | null) => void;
   onNavigateCto: (nodeId?: string | null) => void;
 }
 
@@ -22,6 +22,7 @@ const STANDARD_FM_KEYS = new Set([
   'slice',
   'summary',
   'purposes',
+  'use_cases',
   'intentions',
   'exports',
   'calls',
@@ -45,6 +46,15 @@ export const CapabilityDetailView: React.FC<Props> = ({
     () => new Map<string, AquilaPurpose>(model.purposes.map((p) => [p.id, p])),
     [model.purposes],
   );
+  const useCaseById = useMemo(() => {
+    const map = new Map<string, AquilaUseCase>();
+    for (const p of model.purposes) {
+      for (const uc of p.useCases ?? []) {
+        map.set(uc.id, uc);
+      }
+    }
+    return map;
+  }, [model.purposes]);
 
   const owningSlice = sliceByName.get(sliceName) ?? null;
   const capability = useMemo(
@@ -84,6 +94,7 @@ export const CapabilityDetailView: React.FC<Props> = ({
   }
 
   const owningSliceTitle = getSliceDisplayTitle(owningSlice, sliceName);
+  const capUseCases = capability.useCases ?? [];
 
   const fullMarkdownBody =
     capability.body && capability.body.trim()
@@ -172,21 +183,75 @@ export const CapabilityDetailView: React.FC<Props> = ({
               />
             </section>
 
-            {/* 3. Enabled Purposes */}
+            {/* 3. Enabled Use Cases & Purposes */}
             <section className="aq-doc-section">
-              <h2 className="aq-doc-h2">Enabled Purposes</h2>
-              <p className="aq-doc-sub">Product purposes fulfilled by this capability</p>
-              {capability.purposes.length === 0 ? (
+              <h2 className="aq-doc-h2">
+                {capUseCases.length > 0 ? 'Enabled Use Cases & Purposes' : 'Enabled Purposes'}
+              </h2>
+              <p className="aq-doc-sub">
+                {capUseCases.length > 0
+                  ? 'User journeys and product purposes fulfilled by this capability'
+                  : 'Product purposes fulfilled by this capability'}
+              </p>
+
+              {capUseCases.length === 0 && capability.purposes.length === 0 ? (
                 <div style={{ fontSize: 13, color: 'var(--muted)' }}>
-                  No product purposes linked.
+                  No product purposes or use cases linked.
                 </div>
               ) : (
                 <div className="aq-doc-list">
+                  {capUseCases.map((ucId) => {
+                    const uc = useCaseById.get(ucId);
+                    const ownerPurpose = uc ? purposeById.get(uc.purposeId) : undefined;
+                    return (
+                      <button
+                        key={`uc:${ucId}`}
+                        type="button"
+                        className="aq-doc-row"
+                        onClick={() => {
+                          if (uc) onOpenPurpose(uc.purposeId, uc.id);
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div
+                            className="aq-doc-row-title"
+                            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                          >
+                            <span>{uc ? uc.title : formatEntityTitle(ucId)}</span>
+                            <span
+                              className="aq-pill mono"
+                              style={{ fontSize: 10.5, color: 'var(--primary)' }}
+                            >
+                              Use Case
+                            </span>
+                            {uc?.actor && (
+                              <span
+                                className="aq-pill"
+                                style={{ fontSize: 10.5, color: 'var(--muted)' }}
+                              >
+                                {formatEntityTitle(uc.actor)}
+                              </span>
+                            )}
+                          </div>
+                          {uc?.summary && <div className="aq-doc-row-desc">{uc.summary}</div>}
+                          {ownerPurpose && (
+                            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
+                              Purpose: {ownerPurpose.title}
+                            </div>
+                          )}
+                        </div>
+                        <span className="aq-doc-row-arrow" aria-hidden="true">
+                          →
+                        </span>
+                      </button>
+                    );
+                  })}
+
                   {capability.purposes.map((pid) => {
                     const p = purposeById.get(pid);
                     return (
                       <button
-                        key={pid}
+                        key={`p:${pid}`}
                         type="button"
                         className="aq-doc-row"
                         onClick={() => onOpenPurpose(pid)}
@@ -317,31 +382,62 @@ export const CapabilityDetailView: React.FC<Props> = ({
                       </td>
                       <td style={{ color: 'var(--muted)' }}>{capability.summary}</td>
                     </tr>
-                    <tr>
-                      <td className="mono" style={{ color: 'var(--primary)', fontWeight: 600 }}>
-                        purposes
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                          {capability.purposes.map((pid) => {
-                            const p = purposeById.get(pid);
-                            return (
-                              <button
-                                key={pid}
-                                type="button"
-                                className="aq-inline-link"
-                                onClick={() => onOpenPurpose(pid)}
-                              >
-                                {p ? p.title : pid}{' '}
-                                <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>
-                                  ({pid})
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </td>
-                    </tr>
+                    {capUseCases.length > 0 && (
+                      <tr>
+                        <td className="mono" style={{ color: 'var(--primary)', fontWeight: 600 }}>
+                          use_cases
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                            {capUseCases.map((ucId) => {
+                              const uc = useCaseById.get(ucId);
+                              return (
+                                <button
+                                  key={ucId}
+                                  type="button"
+                                  className="aq-inline-link"
+                                  onClick={() => {
+                                    if (uc) onOpenPurpose(uc.purposeId, uc.id);
+                                  }}
+                                >
+                                  {uc ? uc.title : ucId}{' '}
+                                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>
+                                    ({ucId})
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    {capability.purposes.length > 0 && (
+                      <tr>
+                        <td className="mono" style={{ color: 'var(--primary)', fontWeight: 600 }}>
+                          purposes
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                            {capability.purposes.map((pid) => {
+                              const p = purposeById.get(pid);
+                              return (
+                                <button
+                                  key={pid}
+                                  type="button"
+                                  className="aq-inline-link"
+                                  onClick={() => onOpenPurpose(pid)}
+                                >
+                                  {p ? p.title : pid}{' '}
+                                  <span className="mono" style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>
+                                    ({pid})
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                     <tr>
                       <td className="mono" style={{ color: 'var(--primary)', fontWeight: 600 }}>
                         exports

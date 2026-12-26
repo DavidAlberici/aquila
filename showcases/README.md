@@ -1,13 +1,13 @@
-# Aquila Showcases (`0.5.20261218`)
+# Aquila Showcases (`0.6.20261226`)
 
-Two mock Aquila mini-projects containing pure Aquila `.md` contracts (plus minimal declarative `src/App.tsx` route stubs for Host Glue discovery) to test topology generation, governance linting, and Command Center UI rendering at different scales.
+Two mock Aquila mini-projects containing pure Aquila `.md` contracts (plus minimal declarative `src/App.tsx` route stubs for Host Glue discovery) to test topology generation, governance linting, Use Case traceability, and Command Center UI rendering at different scales.
 
 ## Included Mini-Projects
 
-| Showcase | Domain | Purposes | Slices | Capabilities | Libraries | Queue Items | Purpose |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| [`mid-size-commerce/`](./mid-size-commerce/) | **NovaCart** (B2B/B2C Commerce) | 18 (3 levels) | 13 (2 levels) | 16 | 5 | 6 | Realistic specs, DTOs, SQL schemas, policies, active `-plan.md` lock, `own_capabilities: true` parent rollup |
-| [`big-size-enterprise/`](./big-size-enterprise/) | **AetherGrid** (Enterprise Cloud) | 60 (3 levels) | 42 (3 levels) | 84 | 12 | 14 | Large-scale stress test for SVG topology layout, edge routing, pan/zoom, search/filter, and DB Atlas rendering |
+| Showcase | Domain | Purposes | Use Cases | Slices | Capabilities | Libraries | Queue Items | Purpose |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| [`mid-size-commerce/`](./mid-size-commerce/) | **NovaCart** (B2B/B2C Commerce) | 18 (3 levels) | 9 (3 actors) | 13 (2 levels) | 16 | 5 | 6 | Realistic specs, cross-slice `use_cases` (`actor` + `acceptance`), shared capabilities, progressive Day-1 bare leaves, SQL schemas, policies, active `-plan.md` lock |
+| [`big-size-enterprise/`](./big-size-enterprise/) | **AetherGrid** (Enterprise Cloud) | 60 (3 levels) | 0 (Day-1 mode) | 42 (3 levels) | 84 | 12 | 14 | Large-scale stress test & backward-compatibility proof for SVG topology layout, edge routing, pan/zoom, search/filter, and DB Atlas rendering |
 
 ---
 

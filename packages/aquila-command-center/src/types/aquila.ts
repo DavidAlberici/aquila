@@ -20,12 +20,26 @@ export interface AquilaDbTable {
   columns: AquilaDbColumn[];
 }
 
+export interface AquilaUseCase {
+  id: string;
+  code: string;
+  purposeId: string;
+  title: string;
+  summary: string;
+  actor: string | null;
+  acceptance: string[];
+  enablingCapabilities: string[];
+  enablingSliceNames: string[];
+}
+
 export interface AquilaCapability {
   capability: string;
   title: string;
   slice: string;
   summary: string;
   purposes: string[];
+  useCases: string[];
+  resolvedPurposes: string[];
   exports: string[];
   calls: AquilaCallRef[];
   isPlanOnly: boolean;
@@ -87,6 +101,9 @@ export interface AquilaPurpose {
   ancestors: string[];
   own_capabilities: boolean;
   source: 'catalog' | 'derived' | string;
+  useCases: AquilaUseCase[];
+  totalUseCaseCount: number;
+  actors: string[];
   directCapabilities: string[];
   enablingCapabilities: string[];
   enablingSliceNames: string[];
@@ -126,9 +143,11 @@ export interface AquilaModel {
     generatedAt: string;
     purposesVision: string;
     defaultOwnCapabilities: boolean;
+    actors: string[];
     stackSummary: string;
     stats: {
       purposes: number;
+      useCases: number;
       slices: number;
       libraries: number;
       capabilities: number;

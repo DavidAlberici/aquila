@@ -3,8 +3,8 @@ capability: view_product_catalog
 title: "Browse Storefront Catalog & Product Details"
 slice: product_catalog
 summary: "Renders the filterable catalog grid and product detail pages enriched with real-time stock status and formatted currency prices."
-purposes:
-  - browse-catalog
+use_cases:
+  - inspect-product-availability
 exports: [CatalogGridPage, ProductDetailPage, getProductSnapshot]
 calls:
   - slice: inventory_ledger

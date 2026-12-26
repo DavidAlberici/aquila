@@ -3,8 +3,8 @@ capability: generate_tax_invoices
 title: "Generate Sequential Tax Invoices & ERP Exports"
 slice: invoice_ledger
 summary: "Mints gap-free fiscal invoices and credit notes on payment settlement and provides monthly accounting CSV feeds."
-purposes:
-  - automated-invoicing
+use_cases:
+  - reconcile-fiscal-invoices
 exports: [issueOrderInvoice, listAccountInvoices, exportAccountingCsv]
 calls: []
 ---
