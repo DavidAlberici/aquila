@@ -1,15 +1,37 @@
 /**
- * Aquila 0.6.20261226 Zero-Dependency Repository Scanner & Governance Linter
+ * Aquila 0.7.20261228 Zero-Dependency Repository Scanner & Governance Linter
  *
  * Pure Node ESM module with zero external dependencies so it can run standalone
  * in CI, inside Vite dev middleware, or via the CLI generator.
+ *
+ * Scans Aquila Core contracts (purposes, use cases, optional personas, slices,
+ * capabilities, libraries) and—only when present—the optional Aquila Flow
+ * (`agentic-development/aquila-flow.md` + `agentic-development/queues/`).
+ * Core-Only repositories (no `agentic-development/`) report zero Flow diagnostics.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const AQUILA_VERSION = '0.6.20261226';
+export const AQUILA_VERSION = '0.7.20261228';
 export const POLICY_PRESETS = ['fully-automated', 'migration-gated', 'plan-gated', 'locked'];
+export const FLOW_MESSAGE_TYPES = ['proposal', 'bug-report', 'question', 'work-order', 'hitl-escalation'];
+export const FLOW_AUDIENCES = ['product', 'tech', 'any'];
+export const FLOW_HITL_REASONS = [
+  'max-turns-exceeded',
+  'policy-locked',
+  'policy-migration-gated',
+  'policy-plan-gated',
+  'destructive-db-change',
+  'needs-clarification',
+];
+export const FLOW_PRESETS = ['solo-tech', 'solo-business', 'enterprise', 'custom'];
+export const FLOW_TRIGGERS = ['interactive', 'cron', 'interactive-or-cron', 'manual'];
+const KEBAB_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const AGENT_ID_RE = /^[a-z][a-z0-9-]*$/;
+const BOX_NAME_RE = /^[a-z][a-z0-9_]*$/;
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+const QUEUE_ID_RE = /^\d{4}-\d{2}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$/;
 
 function stripInlineComment(line) {
   let inSingle = false;
@@ -606,7 +628,6 @@ export function scanRepository(targetPath) {
   const purposesFile = path.join(repoRoot, 'aquila-purposes.md');
   const legacyIntentionsFile = path.join(repoRoot, 'aquila-intentions.md');
   const rulesFile = path.join(repoRoot, 'aquila-rules.md');
-  const queueDir = path.join(repoRoot, 'agentic-development', 'development-queue');
 
   const diagnostics = [];
   const pushDiag = (severity, code, entity, message) => {
@@ -758,6 +779,7 @@ export function scanRepository(targetPath) {
             acceptance,
             enablingCapabilities: [],
             enablingSliceNames: [],
+            personas: [],
           };
           parsedUseCases.push(ucEntry);
           catalogUseCases.set(ucId, ucEntry);
@@ -765,7 +787,7 @@ export function scanRepository(targetPath) {
 
         const hasUseCases = parsedUseCases.length > 0;
 
-        // Unified `own_capabilities` single-gate rule (`0.6.20261226`):
+        // Unified `own_capabilities` single-gate rule (preserved from `0.6`):
         // - Explicit `own_capabilities: true | false` always governs.
         // - Purposes with `children` or `use_cases` default to `defaultOwnCapabilities` (`false`).
         // - Bare leaf Purposes (no `children` and no `use_cases`) default to `true`.
@@ -1253,57 +1275,25 @@ export function scanRepository(targetPath) {
     }
   }
 
-  const queueItems = [];
-  if (fs.existsSync(queueDir)) {
-    for (const status of ['in-progress', 'human-in-the-loop', 'queue', 'completed']) {
-      const sub = path.join(queueDir, status);
-      if (!fs.existsSync(sub)) continue;
-      for (const f of fs
-        .readdirSync(sub)
-        .filter((n) => n.endsWith('.md') && n.toLowerCase() !== 'readme.md')
-        .sort()) {
-        const fp = path.join(sub, f);
-        const parsed = parseMarkdownFile(fp);
-        const h1 = parsed.raw.match(/^#\s+(?:Work Order:\s*)?(.+)$/m);
-        const dep = (parsed.raw.match(/^-\s*\*\*Depends On:\*\*\s*(.+)$/im)?.[1] || 'none').replace(/`/g, '').trim();
-        const targetSlicesRaw = (parsed.raw.match(/^-\s*\*\*Target Slices:\*\*\s*(.+)$/im)?.[1] || 'none')
-          .replace(/`/g, '')
-          .trim();
-        const targetLibsRaw = (parsed.raw.match(/^-\s*\*\*Target Libraries:\*\*\s*(.+)$/im)?.[1] || 'none')
-          .replace(/`/g, '')
-          .trim();
-        const parseCsvTargets = (s) =>
-          /^none$/i.test(s)
-            ? []
-            : s
-                .split(',')
-                .map((x) => x.replace(/\(.*?\)/g, '').trim())
-                .filter(Boolean);
+  const personas = scanPersonas({
+    repoRoot,
+    pushDiag,
+    catalogUseCases,
+    hasDeclaredActors,
+    declaredActors,
+    slices,
+    libraries,
+  });
 
-        queueItems.push({
-          id: f.replace(/\.md$/i, ''),
-          fileName: f,
-          filePath: path.relative(repoRoot, fp).replace(/\\/g, '/'),
-          status,
-          title: h1 ? h1[1].trim() : f,
-          dependsOn: /^none$/i.test(dep) ? null : dep,
-          targetSlices: parseCsvTargets(targetSlicesRaw),
-          targetLibraries: parseCsvTargets(targetLibsRaw),
-          summarySection: stripHtmlCommentsOutsideFences(
-            parsed.sections['1. Objective & Context'] ||
-              parsed.sections['1. Objective & Product Purposes'] ||
-              parsed.sections['1. Objective & Product Intentions'] ||
-              parsed.sections['1. Objective'] ||
-              parsed.sections['__preamble__'] ||
-              '',
-          ).slice(0, 1200),
-          body: stripHtmlCommentsOutsideFences(parsed.body)
-            .replace(/^#\s+.+(?:\n+|$)/, '')
-            .trim(),
-        });
-      }
-    }
-  }
+  const flowScan = scanFlow({
+    repoRoot,
+    pushDiag,
+    lockedBoxes: new Set([
+      ...slices.filter((s) => s.policy.preset === 'locked').map((s) => s.slice),
+      ...libraries.filter((l) => l.policy.preset === 'locked').map((l) => l.library),
+    ]),
+  });
+  const queueItems = flowScan.items;
 
   const hostGlue = discoverHostGlue(repoRoot, new Set(slices.map((s) => s.slice)));
   const errors = diagnostics.filter((d) => d.severity === 'error').length;
@@ -1319,23 +1309,476 @@ export function scanRepository(targetPath) {
       defaultOwnCapabilities,
       actors: Array.from(discoveredActorsSet),
       stackSummary,
+      flowMode: flowScan.flow.mode,
       stats: {
         purposes: purposesMap.size,
         useCases: catalogUseCases.size,
+        personas: personas.length,
         slices: slices.length,
         libraries: libraries.length,
         capabilities: slices.reduce((acc, s) => acc + s.capabilities.length, 0),
         dbTables: slices.reduce((acc, s) => acc + s.dbTables.length, 0),
-        workOrders: queueItems.length,
+        workOrders: queueItems.filter((q) => q.type === 'work-order').length,
+        queueItems: queueItems.length,
+        humanPending: queueItems.filter((q) => q.queue === 'human' && q.status === 'pending').length,
         errors,
         warnings,
       },
     },
     hostGlue,
     purposes: Array.from(purposesMap.values()),
+    personas,
     slices,
     libraries,
+    flow: flowScan.flow,
     queueItems,
     diagnostics,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Optional Personas (`aquila-personas/*.md`)
+// ---------------------------------------------------------------------------
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function scanPersonas({ repoRoot, pushDiag, catalogUseCases, hasDeclaredActors, declaredActors, slices, libraries }) {
+  const dir = path.join(repoRoot, 'aquila-personas');
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [];
+  const declaredActorsSet = new Set(declaredActors);
+  const technicalTokens = [
+    ...slices.map((s) => s.slice),
+    ...libraries.map((l) => l.library),
+    ...slices.map((s) => s.db_prefix).filter(Boolean),
+  ].filter((t) => t && t.length >= 4);
+  const personas = [];
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('.md') && f.toLowerCase() !== 'readme.md' && !/-template\.md$/i.test(f))
+    .sort();
+  for (const file of files) {
+    const fp = path.join(dir, file);
+    const parsed = parseMarkdownFile(fp);
+    const fm = parsed.frontmatter;
+    const slugFromFile = file.replace(/\.md$/i, '');
+    const slug = fm.persona ? String(fm.persona).trim() : slugFromFile;
+    const entity = `persona:${slug}`;
+    if (!parsed.hasFrontmatter) {
+      pushDiag('error', 'MISSING_PERSONA_FIELD', entity, 'Persona file must start with YAML frontmatter.');
+    }
+    for (const req of ['persona', 'title', 'summary']) {
+      if (fm[req] === undefined || fm[req] === null || String(fm[req]).trim() === '') {
+        pushDiag('error', 'MISSING_PERSONA_FIELD', entity, `Missing required frontmatter field "${req}".`);
+      }
+    }
+    if (!KEBAB_RE.test(slug)) {
+      pushDiag('error', 'INVALID_PERSONA_SLUG', entity, `persona "${slug}" must be a kebab-case slug.`);
+    }
+    if (slug !== slugFromFile) {
+      pushDiag('error', 'PERSONA_SLUG_MISMATCH', entity, `persona "${slug}" must match filename "${file}".`);
+    }
+    const title = fm.title ? String(fm.title).trim() : slugToTitle(slug);
+    const summary = fm.summary ? String(fm.summary).trim() : '';
+    if (summary.length > 300) {
+      pushDiag('warning', 'SUMMARY_TOO_LONG', entity, `Summary exceeds 300 chars (${summary.length}).`);
+    }
+    const actor = fm.actor !== undefined && fm.actor !== null && String(fm.actor).trim() !== '' ? String(fm.actor).trim() : null;
+    if (actor && hasDeclaredActors && !declaredActorsSet.has(actor)) {
+      pushDiag(
+        'error',
+        'UNKNOWN_PERSONA_ACTOR',
+        entity,
+        `Actor "${actor}" is not listed in aquila-purposes.md top-level "actors" ([${declaredActors.join(', ')}]).`,
+      );
+    }
+    const hasFocusField = Array.isArray(fm.focus_use_cases);
+    const focusUseCases = normalizeStringArray(fm.focus_use_cases);
+    if (fm.focus_use_cases !== undefined && fm.focus_use_cases !== null && !hasFocusField) {
+      pushDiag('error', 'INVALID_PERSONA_FOCUS', entity, '"focus_use_cases" must be a list of use case slugs.');
+    }
+    for (const uc of focusUseCases) {
+      if (!catalogUseCases.has(uc)) {
+        pushDiag('error', 'UNKNOWN_PERSONA_USE_CASE', entity, `focus_use_cases entry "${uc}" is not a Use Case in aquila-purposes.md.`);
+      }
+    }
+    for (const reqH of ['Profile & Goals', 'Verification Heuristics & Edge Cases']) {
+      if (!(reqH in parsed.sections)) {
+        pushDiag('warning', 'MISSING_HEADING', entity, `Missing mandatory H2 heading "## ${reqH}".`);
+      }
+    }
+    const haystack = stripHtmlCommentsOutsideFences(`${title}\n${summary}\n${parsed.body}`);
+    const leaked = technicalTokens.filter((tok) => new RegExp(`(^|[^A-Za-z0-9_])${escapeRegExp(tok)}([^A-Za-z0-9_]|$)`).test(haystack));
+    if (leaked.length > 0) {
+      pushDiag(
+        'warning',
+        'PERSONA_LEAKS_TECHNICAL_NAME',
+        entity,
+        `Persona must stay outcome/UX focused but mentions internal names: ${Array.from(new Set(leaked)).join(', ')}.`,
+      );
+    }
+    let resolvedUseCases;
+    if (focusUseCases.length > 0) {
+      resolvedUseCases = focusUseCases.filter((uc) => catalogUseCases.has(uc));
+    } else if (actor) {
+      resolvedUseCases = Array.from(catalogUseCases.values()).filter((u) => u.actor === actor).map((u) => u.id);
+    } else {
+      resolvedUseCases = Array.from(catalogUseCases.keys());
+    }
+    for (const ucId of resolvedUseCases) {
+      const uc = catalogUseCases.get(ucId);
+      if (uc && !uc.personas.includes(slug)) uc.personas.push(slug);
+    }
+    personas.push({
+      persona: slug,
+      title,
+      actor,
+      summary,
+      focusUseCases,
+      resolvedUseCases,
+      coverage: focusUseCases.length > 0 ? 'focus' : actor ? 'actor' : 'all',
+      filePath: path.relative(repoRoot, fp).replace(/\\/g, '/'),
+      profile: stripHtmlCommentsOutsideFences(parsed.sections['Profile & Goals'] || ''),
+      heuristics: stripHtmlCommentsOutsideFences(parsed.sections['Verification Heuristics & Edge Cases'] || ''),
+    });
+  }
+  return personas;
+}
+
+// ---------------------------------------------------------------------------
+// Optional Aquila Flow (`agentic-development/aquila-flow.md` + `queues/`)
+// ---------------------------------------------------------------------------
+
+function listQueueFiles(dir) {
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((n) => n.endsWith('.md') && n.toLowerCase() !== 'readme.md')
+    .sort();
+}
+
+function toStr(v) {
+  return v === undefined || v === null ? '' : String(v).trim();
+}
+
+function parseFlowConfig(fm, pushDiag) {
+  const err = (msg) => pushDiag('error', 'INVALID_FLOW_CONFIG', 'flow:aquila-flow.md', msg);
+  const preset = toStr(fm.preset) || null;
+  if (!preset || !FLOW_PRESETS.includes(preset)) {
+    err(`preset must be one of ${FLOW_PRESETS.join(' | ')} (got ${JSON.stringify(fm.preset ?? null)}).`);
+  }
+  const agents = [];
+  const ids = new Set();
+  const rawAgents = Array.isArray(fm.agents) ? fm.agents : [];
+  if (rawAgents.length === 0) err('agents must declare at least one agent.');
+  for (const [idx, a] of rawAgents.entries()) {
+    if (!a || typeof a !== 'object') {
+      err(`agents[${idx}] must be a mapping.`);
+      continue;
+    }
+    const id = toStr(a.id);
+    if (!AGENT_ID_RE.test(id)) err(`agent "${id || `#${idx}`}": id must be kebab-case.`);
+    if (id === 'human') err('"human" is the reserved shared HITL inbox, not an agent.');
+    if (ids.has(id)) err(`agent "${id}": duplicate id.`);
+    ids.add(id);
+    if (!toStr(a.skill)) err(`agent "${id}": skill is required.`);
+    const layer = toStr(a.layer);
+    if (!/^(product|personas|architecture|implementation|box)$|^(box|implementation):[a-z][a-z0-9_]*(,[a-z][a-z0-9_]*)*$/.test(layer)) {
+      err(`agent "${id}": layer "${layer}" must be product | personas | architecture | implementation | box:<name>.`);
+    }
+    const trigger = toStr(a.trigger) || 'manual';
+    if (!FLOW_TRIGGERS.includes(trigger)) err(`agent "${id}": trigger must be one of ${FLOW_TRIGGERS.join(' | ')}.`);
+    agents.push({
+      id,
+      skill: toStr(a.skill),
+      layer,
+      trigger,
+      canMessage: normalizeStringArray(a.can_message),
+      usesWorktree: a.uses_worktree === true,
+      poll: a.poll === true,
+      counts: { pending: 0, 'in-progress': 0, done: 0 },
+    });
+  }
+  for (const a of agents) {
+    for (const t of a.canMessage) {
+      if (t !== 'human' && !ids.has(t)) err(`agent "${a.id}": can_message target "${t}" is not a declared agent or "human".`);
+    }
+  }
+  if (agents.filter((a) => a.usesWorktree).length > 1) err('Only one agent may set uses_worktree: true.');
+  if (agents.some((a) => a.usesWorktree) && !toStr(fm.worktree)) err('worktree is required when an agent sets uses_worktree: true.');
+  return { preset, worktree: toStr(fm.worktree) || null, branch: toStr(fm.branch) || null, agents };
+}
+
+function lintEnvelope(fm, { fileName, queueName, agents }) {
+  const errors = [];
+  const roster = new Map(agents.map((a) => [a.id, a]));
+  for (const k of ['id', 'from', 'to', 'type', 'thread_id', 'created_at']) {
+    if (!toStr(fm[k])) errors.push(`missing required field "${k}"`);
+  }
+  const expectedId = fileName.replace(/\.md$/i, '');
+  if (toStr(fm.id) && toStr(fm.id) !== expectedId) errors.push(`id "${toStr(fm.id)}" must match filename "${expectedId}"`);
+  if (toStr(fm.id) && !QUEUE_ID_RE.test(toStr(fm.id))) errors.push(`id "${toStr(fm.id)}" must follow YYYY-MM-DD-NN-slug`);
+  for (const k of ['turn', 'max_turns']) {
+    if (!Number.isInteger(fm[k]) || fm[k] < 1) errors.push(`"${k}" must be an integer >= 1`);
+  }
+  const to = toStr(fm.to);
+  const from = toStr(fm.from);
+  const type = toStr(fm.type);
+  if (to && to !== queueName) errors.push(`to "${to}" does not match target queue folder "${queueName}"`);
+  if (to && to !== 'human' && !roster.has(to)) errors.push(`to "${to}" is not a declared agent or "human"`);
+  if (from && from !== 'human' && !roster.has(from)) errors.push(`from "${from}" is not a declared agent or "human"`);
+  if (from && roster.has(from) && to && to !== 'human' && !roster.get(from).canMessage.includes(to)) {
+    errors.push(`agent "${from}" is not allowed to message "${to}"`);
+  }
+  if (type && !FLOW_MESSAGE_TYPES.includes(type)) errors.push(`type "${type}" must be one of ${FLOW_MESSAGE_TYPES.join(' | ')}`);
+  if (toStr(fm.created_at) && !ISO_RE.test(toStr(fm.created_at))) errors.push('created_at must be an ISO-8601 timestamp');
+  const toAgent = roster.get(to);
+  const isExecutorQueue = to === 'cteo' || Boolean(toAgent && toAgent.usesWorktree);
+  if (type === 'work-order' && to && !isExecutorQueue) errors.push('type "work-order" may only target the executor queue (cteo)');
+  if (isExecutorQueue && to) {
+    if (type && type !== 'work-order') errors.push(`messages to "${to}" must be type "work-order"`);
+    for (const k of ['target_slices', 'target_libraries', 'depends_on']) {
+      if (!Array.isArray(fm[k])) errors.push(`work orders require "${k}" (list)`);
+    }
+    for (const n of [...normalizeStringArray(fm.target_slices), ...normalizeStringArray(fm.target_libraries)]) {
+      if (!BOX_NAME_RE.test(n)) errors.push(`target "${n}" must be a bare snake_case box name`);
+    }
+    if (!toStr(fm.resume_branch)) errors.push('work orders require "resume_branch"');
+  }
+  if (to === 'human') {
+    if (type && type !== 'hitl-escalation') errors.push('messages to "human" must be type "hitl-escalation"');
+    if (!FLOW_AUDIENCES.includes(toStr(fm.audience))) errors.push(`audience must be one of ${FLOW_AUDIENCES.join(' | ')}`);
+    if (!FLOW_HITL_REASONS.includes(toStr(fm.reason))) errors.push(`reason must be one of ${FLOW_HITL_REASONS.join(' | ')}`);
+    if (!toStr(fm.return_to) || !roster.has(toStr(fm.return_to))) errors.push('return_to must name a declared agent queue');
+  }
+  return errors;
+}
+
+function queueItemFromParsed(parsed, { fp, repoRoot, fileName, queue, status, legacy = false }) {
+  const fm = parsed.frontmatter;
+  const h1 = parsed.body.match(/^#\s+(?:Work Order:\s*)?(.+)$/m);
+  const summarySection = stripHtmlCommentsOutsideFences(
+    parsed.sections['Message'] ||
+      parsed.sections['1. Objective & Context'] ||
+      parsed.sections['1. Objective & Product Purposes'] ||
+      parsed.sections['1. Objective'] ||
+      parsed.sections['__preamble__'] ||
+      '',
+  ).slice(0, 1200);
+  return {
+    id: toStr(fm.id) || fileName.replace(/\.md$/i, ''),
+    fileName,
+    filePath: path.relative(repoRoot, fp).replace(/\\/g, '/'),
+    queue,
+    status,
+    from: toStr(fm.from) || null,
+    to: toStr(fm.to) || null,
+    type: toStr(fm.type) || null,
+    threadId: toStr(fm.thread_id) || null,
+    turn: Number.isInteger(fm.turn) ? fm.turn : null,
+    maxTurns: Number.isInteger(fm.max_turns) ? fm.max_turns : null,
+    audience: toStr(fm.audience) || null,
+    reason: toStr(fm.reason) || null,
+    returnTo: toStr(fm.return_to) || null,
+    relatedPurposes: normalizeStringArray(fm.related_purposes),
+    relatedUseCases: normalizeStringArray(fm.related_use_cases),
+    createdAt: toStr(fm.created_at) || null,
+    title: h1 ? h1[1].trim() : fileName,
+    dependsOn: normalizeStringArray(fm.depends_on).map((d) => d.replace(/\.md$/i, '')),
+    targetSlices: normalizeStringArray(fm.target_slices),
+    targetLibraries: normalizeStringArray(fm.target_libraries),
+    resumeBranch: toStr(fm.resume_branch) || null,
+    legacy,
+    summarySection,
+    body: stripHtmlCommentsOutsideFences(parsed.body).replace(/^#\s+.+(?:\n+|$)/, '').trim(),
+    frontmatter: fm,
+  };
+}
+
+function scanLegacyDevelopmentQueue(repoRoot, queueDir) {
+  const items = [];
+  const mapping = [
+    ['in-progress', 'cteo', 'in-progress'],
+    ['human-in-the-loop', 'human', 'pending'],
+    ['queue', 'cteo', 'pending'],
+    ['completed', 'cteo', 'done'],
+  ];
+  for (const [legacyStatus, queue, status] of mapping) {
+    const sub = path.join(queueDir, legacyStatus);
+    for (const f of listQueueFiles(sub)) {
+      const fp = path.join(sub, f);
+      const parsed = parseMarkdownFile(fp);
+      const meta = (label) =>
+        (parsed.raw.match(new RegExp(`^-\\s*\\*\\*${label}:\\*\\*\\s*(.+)$`, 'im'))?.[1] || 'none').replace(/`/g, '').trim();
+      const csv = (s) =>
+        /^none$/i.test(s)
+          ? []
+          : s
+              .split(',')
+              .map((x) => x.replace(/\(.*?\)/g, '').replace(/\.md$/i, '').trim())
+              .filter(Boolean);
+      parsed.frontmatter = {
+        id: f.replace(/\.md$/i, ''),
+        from: 'cto',
+        to: queue,
+        type: queue === 'human' ? 'hitl-escalation' : 'work-order',
+        target_slices: csv(meta('Target Slices')),
+        target_libraries: csv(meta('Target Libraries')),
+        depends_on: csv(meta('Depends On')),
+        resume_branch: meta('Resume Branch'),
+        ...(queue === 'human' ? { audience: 'tech', reason: 'needs-clarification', return_to: 'cteo' } : {}),
+      };
+      items.push(queueItemFromParsed(parsed, { fp, repoRoot, fileName: f, queue, status, legacy: true }));
+    }
+  }
+  return items;
+}
+
+function scanFlow({ repoRoot, pushDiag, lockedBoxes = new Set() }) {
+  const agenticDir = path.join(repoRoot, 'agentic-development');
+  const flowFile = path.join(agenticDir, 'aquila-flow.md');
+  const queuesDir = path.join(agenticDir, 'queues');
+  const legacyQueueDir = path.join(agenticDir, 'development-queue');
+  const legacyMailboxDir = path.join(agenticDir, 'cto-mailbox');
+  const coreOnly = { mode: 'core-only', preset: null, worktree: null, branch: null, legacy: false, configPath: null, agents: [], human: { pending: 0, done: 0 } };
+
+  if (!fs.existsSync(agenticDir)) return { flow: coreOnly, items: [] };
+
+  const hasFlowFile = fs.existsSync(flowFile);
+  const hasQueues = fs.existsSync(queuesDir);
+  const hasLegacyQueue = fs.existsSync(legacyQueueDir);
+  const hasLegacyMailbox = fs.existsSync(legacyMailboxDir);
+
+  if (hasLegacyQueue || hasLegacyMailbox) {
+    const found = [hasLegacyQueue ? 'development-queue/' : null, hasLegacyMailbox ? 'cto-mailbox/' : null].filter(Boolean).join(' + ');
+    pushDiag(
+      'warning',
+      'LEGACY_FLOW_LAYOUT',
+      'flow:agentic-development',
+      `Deprecated Aquila 0.6 layout detected (agentic-development/${found}). Migrate to Aquila 0.7 Flow: add agentic-development/aquila-flow.md (protocol/presets/), move development-queue/{queue,in-progress,completed} -> queues/cteo/{pending,in-progress,done} and human-in-the-loop -> queues/human/pending (adding unified YAML envelopes), and delete cto-mailbox/ (see SET-UP.md "Upgrading from 0.6 to 0.7").`,
+    );
+  }
+
+  if (!hasFlowFile && !hasQueues) {
+    if (!hasLegacyQueue) return { flow: { ...coreOnly, legacy: hasLegacyMailbox }, items: [] };
+    const items = scanLegacyDevelopmentQueue(repoRoot, legacyQueueDir);
+    const cteo = { id: 'cteo', skill: 'aquila-cteo', layer: 'implementation', trigger: 'cron', canMessage: ['human'], usesWorktree: true, poll: false, counts: { pending: 0, 'in-progress': 0, done: 0 } };
+    for (const it of items) if (it.queue === 'cteo') cteo.counts[it.status]++;
+    return {
+      flow: {
+        mode: 'flow',
+        preset: null,
+        worktree: null,
+        branch: null,
+        legacy: true,
+        configPath: null,
+        agents: [cteo],
+        human: {
+          pending: items.filter((i) => i.queue === 'human' && i.status === 'pending').length,
+          done: 0,
+        },
+      },
+      items,
+    };
+  }
+
+  let config = { preset: null, worktree: null, branch: null, agents: [] };
+  if (hasFlowFile) {
+    const parsed = parseMarkdownFile(flowFile);
+    if (!parsed.hasFrontmatter) {
+      pushDiag('error', 'INVALID_FLOW_CONFIG', 'flow:aquila-flow.md', 'agentic-development/aquila-flow.md must start with YAML frontmatter.');
+    }
+    config = parseFlowConfig(parsed.frontmatter, pushDiag);
+  } else {
+    pushDiag(
+      'warning',
+      'MISSING_FLOW_CONFIG',
+      'flow:agentic-development',
+      'agentic-development/queues/ exists without agentic-development/aquila-flow.md; agents were synthesized from queue folder names (copy a preset from protocol/presets/).',
+    );
+  }
+
+  const agentById = new Map(config.agents.map((a) => [a.id, a]));
+  const queueFolders = hasQueues
+    ? fs.readdirSync(queuesDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
+    : [];
+  if (!hasFlowFile) {
+    for (const q of queueFolders) {
+      if (q === 'human' || agentById.has(q)) continue;
+      const synth = { id: q, skill: '', layer: '', trigger: 'manual', canMessage: [], usesWorktree: q === 'cteo', poll: false, counts: { pending: 0, 'in-progress': 0, done: 0 } };
+      config.agents.push(synth);
+      agentById.set(q, synth);
+    }
+  }
+
+  const items = [];
+  const human = { pending: 0, done: 0 };
+  for (const q of queueFolders) {
+    const isHuman = q === 'human';
+    if (!isHuman && !agentById.has(q)) {
+      pushDiag('error', 'INVALID_TARGET_QUEUE', `queue:${q}`, `Queue folder agentic-development/queues/${q}/ has no matching agent in aquila-flow.md.`);
+    }
+    const states = isHuman ? ['pending', 'done'] : ['pending', 'in-progress', 'done'];
+    for (const sub of fs.readdirSync(path.join(queuesDir, q), { withFileTypes: true }).filter((d) => d.isDirectory())) {
+      if (!states.includes(sub.name)) {
+        pushDiag('error', 'INVALID_QUEUE_STATE', `queue:${q}`, `Invalid state folder "${sub.name}/" (expected ${states.join(', ')}).`);
+      }
+    }
+    for (const status of states) {
+      const dir = path.join(queuesDir, q, status);
+      const files = listQueueFiles(dir);
+      if (status === 'in-progress' && files.length > 1) {
+        pushDiag('error', 'QUEUE_CONCURRENCY_VIOLATION', `queue:${q}`, `${files.length} items in in-progress/ violate the concurrency: 1 invariant.`);
+      }
+      for (const f of files) {
+        const fp = path.join(dir, f);
+        const parsed = parseMarkdownFile(fp);
+        const item = queueItemFromParsed(parsed, { fp, repoRoot, fileName: f, queue: q, status });
+        const errs = parsed.hasFrontmatter
+          ? lintEnvelope(parsed.frontmatter, { fileName: f, queueName: q, agents: config.agents })
+          : ['missing YAML frontmatter envelope'];
+        for (const e of errs) {
+          pushDiag('error', 'INVALID_QUEUE_ENVELOPE', `queue:${q}/${status}/${f}`, e);
+        }
+        if (!isHuman && status === 'pending' && item.turn !== null && item.maxTurns !== null && item.turn > item.maxTurns) {
+          pushDiag(
+            'warning',
+            'CIRCUIT_BREAKER_PENDING',
+            `queue:${q}/${status}/${f}`,
+            `turn ${item.turn} > max_turns ${item.maxTurns}; the next aquila-step.mjs tick will escalate it to queues/human/pending/.`,
+          );
+        }
+        if (!isHuman && status === 'pending' && item.type === 'work-order') {
+          const signoff = new Set(normalizeStringArray(parsed.frontmatter.human_signoff));
+          const locked = [...item.targetSlices, ...item.targetLibraries].filter((t) => lockedBoxes.has(t) && !signoff.has(t));
+          if (locked.length > 0) {
+            pushDiag(
+              'warning',
+              'POLICY_LOCKED_PENDING',
+              `queue:${q}/${status}/${f}`,
+              `Targets policy.preset: locked box(es) without human_signoff (${locked.join(', ')}); the next aquila-step.mjs tick will escalate it to queues/human/pending/ (reason: policy-locked).`,
+            );
+          }
+        }
+        if (isHuman) human[status]++;
+        else if (agentById.has(q)) agentById.get(q).counts[status]++;
+        items.push(item);
+      }
+    }
+  }
+
+  return {
+    flow: {
+      mode: 'flow',
+      preset: config.preset,
+      worktree: config.worktree,
+      branch: config.branch,
+      legacy: false,
+      configPath: hasFlowFile ? 'agentic-development/aquila-flow.md' : null,
+      agents: config.agents,
+      human,
+    },
+    items,
   };
 }

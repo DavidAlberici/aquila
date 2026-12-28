@@ -1,6 +1,9 @@
 # Local agentic development workspace (kept private for now)
 /agentic-development/
 
+# Aquila local human profile (per-developer; never committed, never read by headless loops)
+aquila-user.local.md
+
 # OS & editor artifacts
 .DS_Store
 Thumbs.db

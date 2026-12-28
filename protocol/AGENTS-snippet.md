@@ -1,16 +1,44 @@
-# Drop-In `AGENTS.md` / `CLAUDE.md` Snippet (`0.6.20261226` CTO / CTEO Edition)
+# Drop-In `AGENTS.md` / `CLAUDE.md` Snippets (`0.7.20261228`)
+
+Pick **one** snippet: **Core-Only** (no `agentic-development/`) or **Core + Flow** (an `agentic-development/aquila-flow.md` preset is installed).
+
+---
+
+## Snippet A — Aquila Core Only
 
 ```markdown
-## Aquila Architecture (`0.6.20261226` — Context-Driven CTO / CTEO Pipeline)
+## Aquila Architecture (`0.7.20261228` — Aquila Core)
 
-This repository uses the **Aquila Architecture** (`aquila-rules.md`) with deterministic YAML frontmatter contracts (three-altitude `Purposes -> Optional Use Cases -> Capabilities` powering the Aquila Command Center), asynchronous **CTO -> CTEO** work orders in `agentic-development/development-queue/`, and optional bounded extension threads in `agentic-development/cto-mailbox/`:
+This repository uses **Aquila Core** (`aquila-rules.md`): deterministic YAML frontmatter contracts (`Purposes -> Optional Use Cases -> Capabilities`, optional `aquila-personas/`) organized into black-box `aquila-slices/` and `aquila-libraries/`, with canonical context layers enforced by `aquila-read`. There is no agent orchestration—use normal PRs and this single assistant.
 
-1. **Default Role in Interactive Chats (& Optional Async CTO Loop) -> `aquila-cto` (Planner):**
-   - Unless explicitly asked to execute the queue (`aquila-cteo`) or maintain legacy code, act as **Aquila CTO** following `.agent/skills/aquila-cto/SKILL.md`.
-   - **Deterministic Context & Blindfold:** Run `aquila-read` (`node .agent/skills/aquila-read/scripts/read-context.mjs`, drilling down via `--slices` when `mode: level-1`) to load Aquila `.md` contracts (`aquila-*purposes*.md` -> libraries -> slices -> capabilities), plus public `index.ts` interfaces, `agentic-development/development-queue/`, `agentic-development/cto-mailbox/`, and host `app/` glue. NEVER read or edit internal generated code inside `aquila-slices/` or `aquila-libraries/`.
-   - **Output:** Own Product `Purposes` and optional `Use Cases` alongside `Slices` (keeping `aquila-purposes.md` strictly outcome-focused, supporting "Purposes Altitude" discussions and fresh-context second opinions), unblock items in `human-in-the-loop/`, process bounded `cto-mailbox/inbox/` messages, and commit numbered work orders (`YYYY-MM-DD-NN-<slug>.md`) into `agentic-development/development-queue/queue/` on `dev`.
+1. **Context Before Code (Blindfold):** Load context with `node .agent/skills/aquila-read/scripts/read-context.mjs --layer <layer>`:
+   - Product/outcome questions → `--layer product`; QA/persona work → `--layer personas`; planning across slices → `--layer architecture` (default, drill down via `--slices` / `--use-cases`); implementing inside one box → `--layer box:<slice_or_library>`.
+   - NEVER read another box's internal code; use its public `index.ts` barrel and `.md` contracts only.
+2. **Contracts First:** Keep slice/capability/library YAML frontmatter + mandatory H2 skeletons valid, `aquila-purposes.md` / `aquila-personas/*.md` strictly outcome-focused, family-only `calls`, unique `<5-char>_` DB prefixes, the unified `own_capabilities` rule, and per-box `policy` (`locked` / `plan-gated` / `migration-gated` need explicit human approval).
+3. **Verify:** Before finishing, run `node .agent/skills/aquila-read/scripts/layer-guard.mjs --verify-git --layer <layer>` and the Aquila Command Center `--lint`.
+4. **Interactive Chats Only — Local Human Profile:** If `aquila-user.local.md` exists (git-ignored), read it (`read-context.mjs --interactive`) and adapt tone, vocabulary, and architectural detail to its `profile` and `detail_level`. If it does not exist, proceed with repo defaults without asking. Never copy its contents into commits or contracts.
+```
 
-2. **Scheduled / Background Queue Execution -> `aquila-cteo` (Executor):**
-   - Runs periodically in the background to check `agentic-development/development-queue/queue/` for tasks queued by the CTO.
-   - Follow `.agent/skills/aquila-cteo/SKILL.md`, executing all feature branches, tests, migrations, and glue inside the isolated `<repo-cteo>` git worktree while preserving strict YAML frontmatter + mandatory H2 skeletons, `in-progress/` single-worker locking, `-plan.md` slice locks, and per-slice `policy` frontmatter.
+---
+
+## Snippet B — Aquila Core + Aquila Flow
+
+```markdown
+## Aquila Architecture (`0.7.20261228` — Aquila Core + Aquila Flow)
+
+This repository uses **Aquila Core** (`aquila-rules.md`, canonical context layers via `aquila-read`) plus the optional **Aquila Flow** Way of Working configured in `agentic-development/aquila-flow.md` (agent roster, per-agent queues in `agentic-development/queues/<agent>/{pending,in-progress,done}/`, and the shared HITL inbox `agentic-development/queues/human/{pending,done}/`).
+
+1. **Interactive Chats — Routing via the Local Human Profile:**
+   - If `aquila-user.local.md` exists (git-ignored), read it first (`read-context.mjs --interactive`):
+     - Route generic, open-ended feature requests to its `default_skill` (`aquila-product` for a business co-founder, `aquila-cto` for a technical co-founder—even on the exact same shared Git repo).
+     - Adapt tone, vocabulary, and architectural detail to `profile` and `detail_level` in every skill.
+     - When triaging `queues/human/pending/`, highlight items whose `audience` matches the user's `profile` (`product` vs `tech`), and explicitly warn a `business` user before they approve a `tech` migration/architecture escalation.
+   - If it does not exist, default to `aquila-cto` (`.agent/skills/aquila-cto/SKILL.md`) and proceed without blocking the user.
+   - Explicit requests win: "run the queue" → `aquila-flow`; "talk product" → `aquila-product`; persona/QA authoring → `aquila-persona`.
+2. **Blindfolded Context:** Every skill loads only its Core layer via `node .agent/skills/aquila-read/scripts/read-context.mjs --layer <layer>` (`product` | `personas` | `architecture` | `box:<name>`) and never reads other boxes' internal code. Verify writes with `layer-guard.mjs --verify-git --layer <layer> --can-message <queues>`.
+3. **Flow Invariants:** one item per agent queue at a time; only `cteo` executes code inside `<repo-cteo>` and only `cteo` creates/promotes `-plan.md`; only `cto` edits `aquila-purposes.md` and slice specs (upstream agents send `proposal` / `bug-report` envelopes to `queues/cto/pending/`); any `turn > max_turns` goes to `queues/human/pending/`.
+4. **Background Execution:** Scheduled ticks run `node .agent/skills/aquila-flow/scripts/aquila-step.mjs <agent> --runner <cli>` (or `--prepare` / `--finalize` inside IDE schedulers). The Mailman owns all queue moves and commits.
+5. **Strict Guardrails:**
+   1. **Headless Immunity:** Background executions (`aquila-step.mjs`, cron `cto` / `cteo` / `persona-qa`) MUST NEVER read `aquila-user.local.md`. Contract YAML, work orders, and code commits must remain 100% deterministic regardless of whose machine runs the loop.
+   2. **Zero-Ceremony Fallback:** If `aquila-user.local.md` does not exist, proceed seamlessly using repo defaults without blocking the user.
 ```

@@ -130,7 +130,7 @@ export function describeRoute(route: AquilaRoute, model: AquilaModel | null): st
       return `Purpose: ${title}`;
     }
     case 'queue':
-      return 'Execution Queue';
+      return 'Flow & Queues';
     case 'governance':
       return 'Governance & DB Atlas';
     case 'slice': {

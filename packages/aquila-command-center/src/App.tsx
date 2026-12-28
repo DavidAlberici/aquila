@@ -319,8 +319,9 @@ export const App: React.FC = () => {
       : null;
 
   const activeWorkOrdersAttention = model.queueItems.filter(
-    (q) => q.status === 'human-in-the-loop' || q.status === 'in-progress',
+    (q) => (q.queue === 'human' && q.status === 'pending') || q.status === 'in-progress',
   ).length;
+  const hasFlow = model.meta.flowMode === 'flow';
 
   return (
     <div className="aq-shell">
@@ -393,28 +394,31 @@ export const App: React.FC = () => {
             </span>
           </button>
 
-          <button
-            type="button"
-            className={`aq-tab ${currentRoute.screen === 'queue' ? 'active' : ''}`}
-            onClick={() =>
-              navigateTo({
-                screen: 'queue',
-                workOrderId: currentRoute.screen === 'queue' ? currentRoute.workOrderId : null,
-              })
-            }
-          >
-            Execution Queue
-            <span
-              className="aq-tab-badge"
-              style={
-                activeWorkOrdersAttention > 0 && currentRoute.screen !== 'queue'
-                  ? { color: 'var(--warning)' }
-                  : undefined
+          {hasFlow && (
+            <button
+              type="button"
+              className={`aq-tab ${currentRoute.screen === 'queue' ? 'active' : ''}`}
+              onClick={() =>
+                navigateTo({
+                  screen: 'queue',
+                  workOrderId: currentRoute.screen === 'queue' ? currentRoute.workOrderId : null,
+                })
               }
+              title="Aquila Flow agent pipeline, per-agent queues, and the shared HITL inbox"
             >
-              {st.workOrders}
-            </span>
-          </button>
+              Flow &amp; Queues
+              <span
+                className="aq-tab-badge"
+                style={
+                  activeWorkOrdersAttention > 0 && currentRoute.screen !== 'queue'
+                    ? { color: 'var(--warning)' }
+                    : undefined
+                }
+              >
+                {st.humanPending > 0 ? `${st.queueItems} · ${st.humanPending} HITL` : st.queueItems}
+              </span>
+            </button>
+          )}
 
           {activePlugins.map((plugin) => (
             <button
@@ -501,14 +505,28 @@ export const App: React.FC = () => {
           />
         )}
 
-        {currentRoute.screen === 'queue' && (
+        {currentRoute.screen === 'queue' && hasFlow && (
           <ExecutionQueueView
             model={model}
             selectedWorkOrderId={currentRoute.workOrderId ?? null}
             onSelectWorkOrder={(workOrderId) => navigateTo({ screen: 'queue', workOrderId })}
             onOpenSlice={(sliceName) => handleOpenSlice(sliceName, 'overview')}
             onLocateSliceInTopology={(nodeId) => handleLocateInTopology(nodeId)}
+            onOpenPurpose={handleOpenPurpose}
           />
+        )}
+
+        {currentRoute.screen === 'queue' && !hasFlow && (
+          <div className="aq-panel" style={{ padding: 20, maxWidth: 640 }}>
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>Aquila Core-Only repository</div>
+            <div style={{ color: 'var(--muted)', fontSize: 13 }}>
+              This repository has no <span className="mono">agentic-development/</span> Aquila Flow queues, so there is no
+              Flow &amp; Queues view. Explore the architecture and product atlas instead.
+            </div>
+            <button type="button" className="aq-btn" style={{ marginTop: 12 }} onClick={() => handleLocateInTopology(null)}>
+              ← CTO Dashboard
+            </button>
+          </div>
         )}
 
         {currentRoute.screen === 'governance' && (

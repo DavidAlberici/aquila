@@ -8,6 +8,7 @@ import type {
 } from '../types/aquila';
 import { formatEntityTitle, getSliceDisplayTitle, truncateLabel } from '../utils/format';
 import { BreadcrumbBar } from './BreadcrumbBar';
+import { MarkdownBlock } from './MarkdownBlock';
 
 interface Props {
   model: AquilaModel;
@@ -59,6 +60,11 @@ export const PurposeDetailView: React.FC<Props> = ({
   }, [model.purposes]);
 
   const purpose = purposeById.get(purposeId) ?? null;
+
+  const personaBySlug = useMemo(
+    () => new Map((model.personas ?? []).map((p) => [p.persona, p])),
+    [model.personas],
+  );
 
   useEffect(() => {
     if (!focusedUseCaseId || typeof document === 'undefined') return;
@@ -113,6 +119,15 @@ export const PurposeDetailView: React.FC<Props> = ({
     () => new Set(effectiveUseCases.map((u) => u.id)),
     [effectiveUseCases],
   );
+
+  const linkedPersonas = useMemo(() => {
+    const slugs = new Set<string>();
+    for (const uc of effectiveUseCases) for (const s of uc.personas ?? []) slugs.add(s);
+    return Array.from(slugs)
+      .sort()
+      .map((s) => personaBySlug.get(s))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  }, [effectiveUseCases, personaBySlug]);
 
   const directCapSet = useMemo(
     () => new Set(purpose ? purpose.directCapabilities : []),
@@ -411,6 +426,35 @@ export const PurposeDetailView: React.FC<Props> = ({
                       </div>
                     )}
 
+                    {(uc.personas ?? []).length > 0 && (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          display: 'flex',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: 6,
+                          fontSize: 12,
+                          color: 'var(--muted)',
+                        }}
+                      >
+                        <span style={{ fontWeight: 600 }}>Verified by Personas:</span>
+                        {(uc.personas ?? []).map((slug) => {
+                          const pe = personaBySlug.get(slug);
+                          return (
+                            <span
+                              key={slug}
+                              className="aq-pill"
+                              style={{ fontSize: 11.5, color: 'var(--accent-indigo)' }}
+                              title={pe ? `${pe.summary} (${pe.filePath})` : slug}
+                            >
+                              👤 {pe ? pe.title : formatEntityTitle(slug)}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     <div
                       style={{
                         marginTop: 10,
@@ -454,6 +498,54 @@ export const PurposeDetailView: React.FC<Props> = ({
                   </div>
                 );
               })}
+            </div>
+          </section>
+        )}
+
+        {/* Optional Personas lens (aquila-personas/*.md) */}
+        {linkedPersonas.length > 0 && (
+          <section className="aq-doc-section">
+            <h2 className="aq-doc-h2">Personas ({linkedPersonas.length})</h2>
+            <p className="aq-doc-sub">
+              Black-box personas who exercise these Use Cases (via <span className="mono">focus_use_cases</span> or
+              matching <span className="mono">actor</span>)
+            </p>
+            <div style={{ display: 'grid', gap: 10 }}>
+              {linkedPersonas.map((pe) => (
+                <details key={pe.persona} className="aq-card" style={{ padding: '12px 14px' }}>
+                  <summary style={{ cursor: 'pointer', listStyle: 'revert' }}>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fg)' }}>👤 {pe.title}</span>{' '}
+                    <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                      {pe.persona}
+                    </span>{' '}
+                    {pe.actor && (
+                      <span className="aq-pill" style={{ fontSize: 11, color: 'var(--primary)' }}>
+                        Actor: {formatEntityTitle(pe.actor)}
+                      </span>
+                    )}{' '}
+                    <span className="aq-pill mono" style={{ fontSize: 10.5, color: 'var(--muted)' }}>
+                      {pe.coverage === 'focus' ? 'focus_use_cases' : pe.coverage === 'actor' ? 'actor match' : 'all use cases'}
+                    </span>
+                    <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4, lineHeight: 1.45 }}>{pe.summary}</div>
+                  </summary>
+                  {pe.profile && (
+                    <div style={{ marginTop: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4 }}>
+                        Profile &amp; Goals
+                      </div>
+                      <MarkdownBlock content={pe.profile} />
+                    </div>
+                  )}
+                  {pe.heuristics && (
+                    <div style={{ marginTop: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4 }}>
+                        Verification Heuristics &amp; Edge Cases
+                      </div>
+                      <MarkdownBlock content={pe.heuristics} />
+                    </div>
+                  )}
+                </details>
+              ))}
             </div>
           </section>
         )}

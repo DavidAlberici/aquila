@@ -1,15 +1,29 @@
 #!/usr/bin/env node
 /**
- * Aquila Deterministic Contract Reader (`0.6.20261226`)
+ * Aquila Deterministic Contract Reader (`0.7.20261228`)
  * Zero-dependency Node.js ESM script for `aquila-read`.
  *
- * Strictly enforces the Aquila Blindfold: reads ONLY Aquila contract `.md` files
- * (`aquila-*purposes*.md`, `aquila-library-*.md`, `aquila-slice-*.md`, and
- * `capabilities/*.md`), never internal source code.
+ * Emits exactly ONE canonical Aquila Core context layer (`--layer`):
+ *   - `product`      -> `aquila-purposes.md` only
+ *   - `personas`     -> `aquila-purposes.md` + `aquila-personas/*.md`
+ *   - `architecture` -> purposes + library/slice/capability contracts (default;
+ *                       100% backward-compatible with `0.6` invocations)
+ *   - `box:<name>`   -> `aquila-rules.md` + target box files + dependency barrels
+ *
+ * Strictly enforces the Aquila Blindfold for every layer and NEVER emits the
+ * git-ignored `aquila-user.local.md` unless `--interactive` is passed.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  AQUILA_VERSION,
+  DEFAULT_LAYER,
+  LOCAL_PROFILE_FILE,
+  computeDependencyBarrels,
+  parseLayer,
+  resolveBox,
+} from './layers-spec.mjs';
 
 const DEFAULT_MAX_KB = 100;
 const DEFAULT_MAX_ITEMS = 20;
@@ -28,12 +42,17 @@ function printUsage() {
 
 Options:
   --repo <path>                  Target Aquila repository root (defaults to cwd)
+  --layer <layer>                Canonical context layer (default: architecture):
+                                   product | personas | architecture | box:<name>[,<name>]
+  --with-barrels                 (architecture) Also emit public aquila-*/<box>/index.* barrels
+  --interactive                  Also emit git-ignored aquila-user.local.md (interactive chats ONLY)
   --slices <s1,s2>               Drill into capabilities/*.md for specific slice(s)
   --use-cases <uc1,uc2>          Drill into capabilities/*.md linked to specific use case(s)
   --capabilities <slice/cap,...> Drill into specific capability contract(s)
   --frontmatter-only             Emit YAML frontmatter + H1/H2 headings only
   --max-kb <number>              Soft threshold in KB for full load & level warnings (default: 100)
   --threshold <bytes>            Override threshold in exact bytes (default: 102400)
+  -v, --version                  Print the Aquila version
   -h, --help                     Show this help message`);
 }
 
@@ -59,11 +78,25 @@ function parseArgs(argv) {
   let maxKb = DEFAULT_MAX_KB;
   let thresholdBytesOverride = null;
   let help = false;
+  let version = false;
+  let layerRaw = DEFAULT_LAYER;
+  let withBarrels = false;
+  let interactive = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') {
       help = true;
+    } else if (arg === '-v' || arg === '--version') {
+      version = true;
+    } else if (arg === '--with-barrels') {
+      withBarrels = true;
+    } else if (arg === '--interactive') {
+      interactive = true;
+    } else if (arg === '--layer' && argv[i + 1]) {
+      layerRaw = argv[++i];
+    } else if (arg.startsWith('--layer=')) {
+      layerRaw = arg.slice('--layer='.length);
     } else if (arg === '--frontmatter-only') {
       frontmatterOnly = true;
     } else if (arg === '--repo' && argv[i + 1]) {
@@ -117,6 +150,10 @@ function parseArgs(argv) {
 
   return {
     help,
+    version,
+    layer: parseLayer(layerRaw),
+    withBarrels,
+    interactive,
     repoRoot: path.resolve(repoPath || process.cwd()),
     slicesFilter: parseCsvFlag(rawSlices),
     useCasesFilter: parseCsvFlag(rawUseCases),
@@ -537,15 +574,202 @@ function formatManifestCapabilityEntry(cap) {
   return cap.fileName;
 }
 
+function discoverRootPurposes(repoRoot) {
+  return discoverPurposes(repoRoot).filter((e) => !e.relPath.includes('/'));
+}
+
+function discoverPersonas(repoRoot) {
+  const dir = path.join(repoRoot, 'aquila-personas');
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter(
+      (d) =>
+        d.isFile() &&
+        d.name.toLowerCase().endsWith('.md') &&
+        d.name.toLowerCase() !== 'readme.md' &&
+        !/-template\.md$/i.test(d.name),
+    )
+    .map((d) => d.name)
+    .sort(compareAscii)
+    .map((f) => readContractEntry(repoRoot, path.join(dir, f)));
+}
+
+function isProbablyBinary(buffer) {
+  const len = Math.min(buffer.length, 8000);
+  for (let i = 0; i < len; i++) {
+    if (buffer[i] === 0) return true;
+  }
+  return false;
+}
+
+function discoverBoxFiles(repoRoot, box, warnings) {
+  const files = [];
+  const walk = (dir) => {
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, d.name);
+      if (d.isDirectory()) {
+        if (IGNORED_DIRS.has(d.name)) continue;
+        walk(abs);
+      } else if (d.isFile()) {
+        const buf = fs.readFileSync(abs);
+        if (isProbablyBinary(buf)) {
+          warnings.push(`Skipped binary file "${toPosixRel(repoRoot, abs)}" in box "${box.name}".`);
+          continue;
+        }
+        files.push(readContractEntry(repoRoot, abs));
+      }
+    }
+  };
+  walk(box.dir);
+  const contractPrefix = box.kind === 'library' ? 'aquila-library-' : 'aquila-slice-';
+  const rank = (e) => {
+    const rel = e.relPath.slice(box.relDir.length + 1);
+    if (!rel.includes('/') && e.fileName.startsWith(contractPrefix) && e.fileName.endsWith('.md')) return 0;
+    if (/^capabilities\/[^/]+\.md$/i.test(rel)) return 1;
+    return 2;
+  };
+  files.sort((a, b) => rank(a) - rank(b) || compareAscii(a.relPath, b.relPath));
+  return files;
+}
+
+function discoverArchitectureBarrels(repoRoot) {
+  const out = [];
+  for (const root of ['aquila-libraries', 'aquila-slices']) {
+    const abs = path.join(repoRoot, root);
+    if (!fs.existsSync(abs)) continue;
+    for (const d of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => compareAscii(a.name, b.name))) {
+      if (!d.isDirectory()) continue;
+      const boxDir = path.join(abs, d.name);
+      for (const f of fs.readdirSync(boxDir, { withFileTypes: true }).sort((a, b) => compareAscii(a.name, b.name))) {
+        if (f.isFile() && /^index\.[a-z0-9]+$/i.test(f.name)) {
+          out.push(readContractEntry(repoRoot, path.join(boxDir, f.name)));
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function renderEntries(entries, frontmatterOnly, sections) {
+  let bytes = 0;
+  for (const entry of entries) {
+    const useFm = frontmatterOnly && entry.fileName.toLowerCase().endsWith('.md');
+    const rendered = renderFileSection(entry, useFm);
+    sections.push(rendered);
+    bytes += useFm ? Buffer.byteLength(rendered, 'utf8') : entry.bytes;
+  }
+  return bytes;
+}
+
+function appendInteractiveProfile(opts, sections, extraFields) {
+  if (!opts.interactive) return 0;
+  const profilePath = path.join(opts.repoRoot, LOCAL_PROFILE_FILE);
+  extraFields.push(['interactive', 'true']);
+  if (!fs.existsSync(profilePath)) {
+    extraFields.push(['local_profile', 'absent']);
+    return 0;
+  }
+  extraFields.push(['local_profile', 'present']);
+  const entry = readContractEntry(opts.repoRoot, profilePath);
+  sections.push(renderFileSection(entry, false));
+  return entry.bytes;
+}
+
+function emit({ mode, totalRepoBytes, returnedBytes, warnings, extraFields, sections, manifestSection = '' }) {
+  const header = renderYamlHeader({ mode, totalRepoBytes, returnedBytes, warnings, extraFields });
+  const outputParts = [header];
+  if (sections.length > 0) outputParts.push(sections.join('\n'));
+  if (manifestSection) outputParts.push(manifestSection);
+  process.stdout.write(`${outputParts.join('\n\n').trimEnd()}\n`);
+}
+
+function runNonArchitectureLayer(opts) {
+  const { layer } = opts;
+  const warnings = [];
+  const sections = [];
+  const extraFields = [['layer', layer.label]];
+  if (opts.frontmatterOnly) extraFields.push(['frontmatter_only', 'true']);
+  let entries = [];
+
+  if (layer.kind === 'product') {
+    entries = discoverRootPurposes(opts.repoRoot);
+    if (entries.length === 0) warnings.push('No aquila-purposes.md found at the repository root.');
+  } else if (layer.kind === 'personas') {
+    const purposes = discoverRootPurposes(opts.repoRoot);
+    const personas = discoverPersonas(opts.repoRoot);
+    if (purposes.length === 0) warnings.push('No aquila-purposes.md found at the repository root.');
+    if (personas.length === 0) warnings.push('No aquila-personas/*.md found (optional Core contract).');
+    extraFields.push(['personas', String(personas.length)]);
+    entries = [...purposes, ...personas];
+  } else if (layer.kind === 'box') {
+    const rulesPath = path.join(opts.repoRoot, 'aquila-rules.md');
+    if (fs.existsSync(rulesPath)) entries.push(readContractEntry(opts.repoRoot, rulesPath));
+    else warnings.push('No aquila-rules.md found at the repository root.');
+    const boxes = layer.boxes.map((n) => resolveBox(opts.repoRoot, n));
+    for (const b of boxes) {
+      if (!b.exists) {
+        const err = new Error(`Box "${b.name}" not found in aquila-slices/ or aquila-libraries/.`);
+        throw err;
+      }
+      entries.push(...discoverBoxFiles(opts.repoRoot, b, warnings));
+    }
+    const deps = computeDependencyBarrels(opts.repoRoot, boxes);
+    const depBarrels = [];
+    for (const d of deps) {
+      if (d.barrels.length === 0) {
+        warnings.push(`Dependency ${d.kind} "${d.name}" has no public index.* barrel (expected ${d.declaredBarrel}).`);
+        continue;
+      }
+      for (const rel of d.barrels) depBarrels.push(readContractEntry(opts.repoRoot, path.join(opts.repoRoot, rel)));
+    }
+    extraFields.push(['box_kinds', `[${boxes.map((b) => JSON.stringify(`${b.name}:${b.kind}`)).join(', ')}]`]);
+    extraFields.push([
+      'dependency_barrels',
+      `[${deps.map((d) => JSON.stringify(`${d.kind}:${d.name}`)).join(', ')}]`,
+    ]);
+    entries.push(...depBarrels);
+  }
+
+  const totalBytes = entries.reduce((s, e) => s + e.bytes, 0);
+  if (layer.kind === 'box' && totalBytes > opts.thresholdBytes) {
+    warnings.push(
+      `Box layer context totals ${formatKb(totalBytes)} KB (threshold ${formatKb(opts.thresholdBytes)} KB); consider splitting the box into child slices.`,
+    );
+  }
+  let returned = renderEntries(entries, opts.frontmatterOnly, sections);
+  returned += appendInteractiveProfile(opts, sections, extraFields);
+  emit({ mode: 'full', totalRepoBytes: totalBytes, returnedBytes: returned, warnings, extraFields, sections });
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
     printUsage();
     return;
   }
+  if (opts.version) {
+    console.log(AQUILA_VERSION);
+    return;
+  }
 
   if (!fs.existsSync(opts.repoRoot) || !fs.statSync(opts.repoRoot).isDirectory()) {
     throw new Error(`Repository directory does not exist: ${opts.repoRoot}`);
+  }
+
+  const hasDrillFlags =
+    opts.slicesFilter.length > 0 || opts.useCasesFilter.length > 0 || opts.capabilitiesFilter.length > 0;
+  if (opts.layer.kind !== 'architecture') {
+    if (hasDrillFlags) {
+      throw new Error(
+        `--slices / --use-cases / --capabilities drill-down flags only apply to --layer architecture (got "${opts.layer.label}").`,
+      );
+    }
+    if (opts.withBarrels) {
+      throw new Error(`--with-barrels only applies to --layer architecture (got "${opts.layer.label}").`);
+    }
+    runNonArchitectureLayer(opts);
+    return;
   }
 
   const purposes = discoverPurposes(opts.repoRoot);
@@ -567,7 +791,7 @@ function main() {
 
   const sliceByName = new Map(slices.map((s) => [s.name, s]));
   const sections = [];
-  const extraFields = [];
+  const extraFields = [['layer', 'architecture']];
   let mode = 'full';
   let returnedContractBytes = 0;
   let manifestSection = '';
@@ -727,23 +951,23 @@ function main() {
     manifestSection = `${manifestLines.join('\n')}\n`;
   }
 
-  const header = renderYamlHeader({
+  if (opts.withBarrels && !isDrillDown) {
+    const barrels = discoverArchitectureBarrels(opts.repoRoot);
+    extraFields.push(['with_barrels', String(barrels.length)]);
+    returnedContractBytes += renderEntries(barrels, false, sections);
+  }
+
+  returnedContractBytes += appendInteractiveProfile(opts, sections, extraFields);
+
+  emit({
     mode,
     totalRepoBytes,
     returnedBytes: returnedContractBytes,
     warnings,
     extraFields,
+    sections,
+    manifestSection,
   });
-
-  const outputParts = [header];
-  if (sections.length > 0) {
-    outputParts.push(sections.join('\n'));
-  }
-  if (manifestSection) {
-    outputParts.push(manifestSection);
-  }
-
-  process.stdout.write(`${outputParts.join('\n\n').trimEnd()}\n`);
 }
 
 try {

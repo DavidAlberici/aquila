@@ -30,6 +30,20 @@ export interface AquilaUseCase {
   acceptance: string[];
   enablingCapabilities: string[];
   enablingSliceNames: string[];
+  personas?: string[];
+}
+
+export interface AquilaPersona {
+  persona: string;
+  title: string;
+  actor: string | null;
+  summary: string;
+  focusUseCases: string[];
+  resolvedUseCases: string[];
+  coverage: 'focus' | 'actor' | 'all' | string;
+  filePath: string;
+  profile: string;
+  heuristics: string;
 }
 
 export interface AquilaCapability {
@@ -109,17 +123,58 @@ export interface AquilaPurpose {
   enablingSliceNames: string[];
 }
 
+export type AquilaQueueStatus = 'pending' | 'in-progress' | 'done';
+
 export interface AquilaQueueItem {
   id: string;
   fileName: string;
   filePath: string;
-  status: 'queue' | 'in-progress' | 'human-in-the-loop' | 'completed' | string;
+  /** Target queue folder: an agent id (e.g. `cto`, `cteo`, `persona-qa`) or `human`. */
+  queue: string;
+  status: AquilaQueueStatus | string;
+  from: string | null;
+  to: string | null;
+  type: 'proposal' | 'bug-report' | 'question' | 'work-order' | 'hitl-escalation' | string | null;
+  threadId: string | null;
+  turn: number | null;
+  maxTurns: number | null;
+  audience: 'product' | 'tech' | 'any' | string | null;
+  reason: string | null;
+  returnTo: string | null;
+  relatedPurposes: string[];
+  relatedUseCases: string[];
+  createdAt: string | null;
   title: string;
-  dependsOn: string | null;
+  dependsOn: string[];
   targetSlices: string[];
   targetLibraries: string[];
+  resumeBranch: string | null;
+  legacy: boolean;
   summarySection: string;
   body?: string;
+  frontmatter?: Record<string, unknown>;
+}
+
+export interface AquilaFlowAgent {
+  id: string;
+  skill: string;
+  layer: string;
+  trigger: string;
+  canMessage: string[];
+  usesWorktree: boolean;
+  poll: boolean;
+  counts: { pending: number; 'in-progress': number; done: number };
+}
+
+export interface AquilaFlow {
+  mode: 'core-only' | 'flow';
+  preset: string | null;
+  worktree: string | null;
+  branch: string | null;
+  legacy: boolean;
+  configPath: string | null;
+  agents: AquilaFlowAgent[];
+  human: { pending: number; done: number };
 }
 
 export interface AquilaDiagnostic {
@@ -145,22 +200,28 @@ export interface AquilaModel {
     defaultOwnCapabilities: boolean;
     actors: string[];
     stackSummary: string;
+    flowMode: 'core-only' | 'flow';
     stats: {
       purposes: number;
       useCases: number;
+      personas: number;
       slices: number;
       libraries: number;
       capabilities: number;
       dbTables: number;
       workOrders: number;
+      queueItems: number;
+      humanPending: number;
       errors: number;
       warnings: number;
     };
   };
   hostGlue: AquilaHostGlue | null;
   purposes: AquilaPurpose[];
+  personas: AquilaPersona[];
   slices: AquilaSlice[];
   libraries: AquilaLibrary[];
+  flow: AquilaFlow;
   queueItems: AquilaQueueItem[];
   diagnostics: AquilaDiagnostic[];
 }

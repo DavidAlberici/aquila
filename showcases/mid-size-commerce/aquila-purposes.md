@@ -143,7 +143,7 @@ purposes:
 # Product Purposes
 
 ## Vision & Notes
-**NovaCart** is a mid-size B2B/B2C commerce platform built on Aquila `0.6.20261226`, showcasing three-altitude **Purposes -> Use Cases -> Capabilities** alongside Day-1 bare leaf purposes.
+**NovaCart** is a mid-size B2B/B2C commerce platform built on Aquila `0.7.20261228`, showcasing three-altitude **Purposes -> Use Cases -> Capabilities** alongside Day-1 bare leaf purposes, with optional black-box personas verifying the Use Case acceptance criteria.
 
 - **Shopper Experience** demonstrates cross-slice Use Cases (such as *Complete Verified Single-Page Checkout*) and shared capabilities across multiple user stories.
 - **Revenue & Financial Operations** pairs `shopper` payment journeys with `finance_auditor` reconciliation stories.

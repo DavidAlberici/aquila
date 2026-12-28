@@ -1,34 +1,36 @@
 ## Aquila Version
-0.6.20261226 (Repo-Lite — Three-Altitude `Purposes -> Optional Use Cases -> Capabilities` + Unified `own_capabilities` Rule + Deterministic `aquila-read` Context + `cto-mailbox/` Extension Hook + Machine-Parseable YAML Frontmatter & Mandatory Markdown Skeletons; Distribute Rules Across `aquila-read`, `aquila-cto` & `aquila-cteo` Skills)
+0.7.20261228 (Repo-Lite — **Aquila Core**: Three-Altitude `Purposes -> Optional Use Cases -> Capabilities` + Optional `aquila-personas/` + Unified `own_capabilities` Rule + Canonical Context Layers [`product`, `personas`, `architecture`, `box:<name>`] via `aquila-read`; Zero Way-of-Working Assumptions — optional Aquila Flow lives in `agentic-development/aquila-flow.md`)
 
 ## 1. Project Stack Adapter
 - **Stack & DB:** `<e.g., Next.js App Router TypeScript monolith; PostgreSQL>`
-- **Worktrees:** Main/CTO repo at `<path/to/repo>` (`dev`); CTEO executor worktree at `<path/to/repo-cteo>`.
 - **Host Glue Layer:** `app/` (routing, layouts, auth guards, cron/API triggers — outside Aquila boxes).
 - **Public Barrels:** `aquila-slices/<slice_name>/index.ts` and `aquila-libraries/<library_name>/index.ts`.
-- **Purposes & Use Cases Catalog (Optional):** `aquila-purposes.md` (repo root; unlimited-depth outcome-focused tree of Purposes with optional Use Cases; if omitted, derived flat from capability frontmatter).
-- **Queues & Mailbox:** `agentic-development/development-queue/{queue,in-progress,completed,human-in-the-loop}/` and `agentic-development/cto-mailbox/{inbox,outbox,archive}/`.
+- **Purposes & Use Cases Catalog (Optional):** `aquila-purposes.md` (repo root; unlimited-depth outcome-focused tree of Purposes with optional Use Cases and optional `actors`; if omitted, derived flat from capability frontmatter).
+- **Personas Catalog (Optional):** `aquila-personas/<persona_slug>.md` (outcome/UX-only black-box personas; omit on Day 1).
 - **Migrations & Tests:** `<Flyway + ORM pull>`; tests via `npx jest <target_folder>`.
 - **Legacy Folders:** `<none | legacy paths>` (never import internal legacy code inside Aquila slices).
 
-## 2. Core Invariants (Shared by CTO, CTEO, and Subagents)
-1. **Flat Folders & Machine-Parseable Contracts (YAML Frontmatter + Fixed H2 Headings):**
+## 2. Core Invariants
+1. **Flat Folders & Machine-Parseable Contracts (YAML Frontmatter + Mandatory H2 Skeletons):**
    - Slices live flat in `aquila-slices/<name>/` (`aquila-slice-<name>.md` + `capabilities/<slug>.md`) with unlimited logical nesting via bare `snake_case` `parent` / `children` names (keep each single level `<= 20` items / `<= 100 KB`). Libraries live flat in `aquila-libraries/<name>/` (`aquila-library-<name>.md`, zero business logic, zero slice dependencies).
-   - **YAML frontmatter is the single source of truth** for metadata (never duplicated as prose bullets in the body; `summary` <= 300 chars):
-     - **Slice:** `slice`, `summary`, `parent`, `children`, `calls` (`[{ slice, symbols }]`), `libraries`, `db_prefix` (`^[a-z]{5}_$` or `null`), `policy` (`{ preset, instructions? }`). Mandatory H2 headings: `## Domain & Intent`, `## Capabilities`, `## Database`, `## Non-Functional Requirements`.
-     - **Capability:** `capability`, `title`, `slice`, `summary`, `use_cases` (optional `string[]` kebab-case Use Case slugs) and/or `purposes` (optional `string[]` kebab-case Purpose slugs; `(use_cases.length + purposes.length) >= 1`; `purposes` may ONLY target Purposes whose effective `own_capabilities` is `true`, and owning/ancestor Purposes of `use_cases` are inferred automatically), `exports` (`[Symbol, ...]`), optional `calls`. Mandatory H2 headings: `## Flow & Payloads`, `## Rules & Edge Cases`, `## Interface & Host Glue`.
-     - **Library:** `library`, `summary`, `scope` (`frontend | backend | universal`), `libraries`, `exports`, `policy`. Mandatory H2 headings: `## Purpose`, `## Exposed API & Usage`, `## Non-Functional Requirements`.
-     - **Purposes & Use Cases (`aquila-purposes.md`, optional):** `default_own_capabilities` (default `false` for any Purpose with `children` or `use_cases`), optional `actors: [<actor>, ...]`, and recursive `purposes: [{ id, title, summary, own_capabilities?, use_cases?: [{ id, title, summary, actor?, acceptance? }], children? }]` (`id` globally unique across all Purposes & Use Cases; bare leaf Purposes with no `children` and no `use_cases` default to `own_capabilities: true`, overridable anywhere via explicit `own_capabilities: true | false`). **Guardrail:** Keep `aquila-purposes.md` strictly user/business-outcome focused (zero stack names, slice names, DB tables, or implementation details); link to technical slices exclusively via capability `use_cases` / `purposes` frontmatter.
-   - `## Database` and `## Non-Functional Requirements` are flexible Markdown sections (SQL, Document/NoSQL, KV, Mermaid diagrams, or `None`) rendered verbatim in CTO Tech Specifications.
-2. **Strict Black-Box & Family Boundaries:**
+   - **YAML frontmatter is the single source of truth** for metadata (never duplicated as prose bullets; `summary` <= 300 chars):
+     - **Slice:** `slice`, `summary`, `parent`, `children`, `calls` (`[{ slice, symbols }]`), `libraries`, `db_prefix` (`^[a-z]{5}_$` or `null`), `policy` (`{ preset, instructions? }`). H2: `## Domain & Intent`, `## Capabilities`, `## Database`, `## Non-Functional Requirements`.
+     - **Capability:** `capability`, `title`, `slice`, `summary`, `use_cases` and/or `purposes` (`(use_cases.length + purposes.length) >= 1`), `exports`, optional `calls`. H2: `## Flow & Payloads`, `## Rules & Edge Cases`, `## Interface & Host Glue`.
+     - **Library:** `library`, `summary`, `scope` (`frontend | backend | universal`), `libraries`, `exports`, `policy`. H2: `## Purpose`, `## Exposed API & Usage`, `## Non-Functional Requirements`.
+     - **Purposes & Use Cases (`aquila-purposes.md`, optional):** `default_own_capabilities`, optional `actors: [<actor>, ...]`, and recursive `purposes: [{ id, title, summary, own_capabilities?, use_cases?: [{ id, title, summary, actor?, acceptance? }], children? }]` (`id` globally unique across all Purposes & Use Cases). H2: `## Vision & Notes`.
+     - **Persona (`aquila-personas/<persona_slug>.md`, optional):** `persona` (kebab-case slug = filename), `title`, optional `actor` (validated against `actors`), `summary`, optional `focus_use_cases` (defaults to every Use Case matching `actor`, or all Use Cases). H2: `## Profile & Goals`, `## Verification Heuristics & Edge Cases`.
+   - **Outcome-Only Guardrail:** `aquila-purposes.md` and `aquila-personas/*.md` stay strictly user/business-outcome and UX focused (zero stack names, slice names, DB tables, or implementation details).
+2. **Unified `own_capabilities` Rule:** A capability may link directly via `purposes:` ONLY to Purposes whose effective `own_capabilities` is `true` (explicit value governs; Purposes with `children` or `use_cases` default to `default_own_capabilities` = `false`; bare leaf Purposes default to `true`). Owning/ancestor Purposes of linked `use_cases` are inferred automatically.
+3. **Strict Black-Box & Family Boundaries:**
    - Each slice owns isolated `<5-char>_` persistence entities (no cross-slice SQL joins/FKs or shared internal files) and exports ONLY FE components, FE functions, or BE functions via `index.ts`.
    - Slices interact ONLY with their direct **Parent**, direct **Children**, or **Siblings** (same `parent`), explicitly listed in `calls` (`slice` + imported `symbols`) in both the slice and calling capability frontmatter.
-   - **Blindfold:** Orchestrators (`aquila-cto` and `aquila-cteo`) NEVER read or edit internal slice/library generated code—only `.md` contracts (via `aquila-read`), `index.ts` barrels, and `app/` glue.
-3. **Per-Slice `policy` Frontmatter, `-plan.md` Locks & `cto-mailbox/` Envelope:**
-   - Every slice/library declares frontmatter `policy.preset` (`fully-automated` default, `migration-gated`, `plan-gated` [`review-required`], `locked` [`manual`], plus optional `policy.instructions`). Any active `*-plan.md` on `dev` locks that box until promoted.
-   - Async extension messages in `cto-mailbox/inbox/<thread_id>-t<NN>.md` declare `thread_id`, `sender`, `turn`, `max_turns` (default `3`), `expect_reply` (`true | false`), optional `related_purposes`, optional `related_use_cases`, and `created_at`. Replies in `cto-mailbox/outbox/<thread_id>-t<NN>.md` (written only when `expect_reply: true`) declare `thread_id`, `in_reply_to`, `recipient`, `turn`, `max_turns`, `status` (`answered | needs-clarification | work-order-queued | escalated-hitl`), `work_order_ref`, `hitl_ref`, and `created_at`. When `turn >= max_turns` without resolution (or a `locked`/`manual` box is targeted), escalate to `development-queue/human-in-the-loop/` and archive the processed inbox message.
+   - **Blindfold:** Agents above `box:<name>` NEVER read or edit internal slice/library code—only the contracts their layer emits via `aquila-read`.
+4. **Governance `policy` Frontmatter:** Every slice/library declares `policy.preset` (`fully-automated` default, `migration-gated`, `plan-gated` [`review-required`], `locked` [`manual`], plus optional `policy.instructions`). Rendered in the Governance Atlas and enforced at runtime whenever Aquila Flow is active (or by human reviewers otherwise).
 
-## 3. Context-Driven Role Split (No Separate CPO Loop)
-- **Deterministic Contract Reading (`aquila-read` skill):** Runs `scripts/read-context.mjs` to auto-switch between `mode: full` (`<= 100 KB`) and `mode: level-1` (`Purposes & Use Cases + Libraries + Slices` + sublevel manifest, drilling down via `--slices` / `--capabilities`).
-- **Interactive & Async Planning (`aquila-cto` skill):** Owns `Purposes & Use Cases + Slices + Libraries` on `dev` (supporting "Purposes Altitude" outcome/use-case conversations and fresh-context second opinions), triages `human-in-the-loop/` and `cto-mailbox/inbox/`, and enqueues work orders in `agentic-development/development-queue/queue/`.
-- **Scheduled Execution (`aquila-cteo` skill):** Claims one runnable work order from `queue/` into `in-progress/`, locks via `-plan.md` on `dev`, executes `slice-agent`/`library-agent` builds + glue inside `<repo-cteo>`, and routes to `completed/` or `human-in-the-loop/`.
+## 3. Canonical Context Layers (`aquila-read`)
+- **`product`** — reads `aquila-purposes.md`; writes nothing (front-door proposals only).
+- **`personas`** — reads `aquila-purposes.md` + `aquila-personas/*.md`; writes `aquila-personas/*.md`.
+- **`architecture`** *(default)* — reads purposes + library/slice/capability contracts (`--with-barrels` adds public `index.*`); writes `aquila-purposes.md`.
+- **`box:<name>`** — reads `aquila-rules.md` + the target box's contracts & internal files + public barrels of its declared `libraries` / family `calls`; writes the target box, migrations, and host glue (implementation mode).
+- Load context with `node .agent/skills/aquila-read/scripts/read-context.mjs --layer <layer>` (add `--interactive` only in human chats to surface the git-ignored `aquila-user.local.md`); verify writes with `node .agent/skills/aquila-read/scripts/layer-guard.mjs --verify-git --layer <layer>`.
+- *(Optional)* **Aquila Flow** orchestration (agent roster, `agentic-development/queues/`, `human` HITL inbox, `<repo-cteo>` worktree, `aquila-step.mjs`) is configured in `agentic-development/aquila-flow.md` when installed.

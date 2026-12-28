@@ -11,7 +11,31 @@ interface Props {
 export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedActor, setSelectedActor] = useState<string>('');
+  const [selectedPersona, setSelectedPersona] = useState<string>('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+
+  const personas = model.personas ?? [];
+  const personaByslug = useMemo(() => new Map(personas.map((p) => [p.persona, p])), [personas]);
+
+  /** Purpose id -> persona slugs covering any of its (own or descendant) use cases. */
+  const purposePersonas = useMemo(() => {
+    const byId = new Map(model.purposes.map((p) => [p.id, p]));
+    const cache = new Map<string, string[]>();
+    const collect = (id: string, seen: Set<string>): string[] => {
+      if (cache.has(id)) return cache.get(id)!;
+      if (seen.has(id)) return [];
+      seen.add(id);
+      const p = byId.get(id);
+      const set = new Set<string>();
+      for (const uc of p?.useCases ?? []) for (const s of uc.personas ?? []) set.add(s);
+      for (const ch of p?.children ?? []) for (const s of collect(ch, seen)) set.add(s);
+      const out = Array.from(set).sort();
+      cache.set(id, out);
+      return out;
+    };
+    for (const p of model.purposes) collect(p.id, new Set());
+    return cache;
+  }, [model.purposes]);
 
   const hasNestedPurposes = useMemo(
     () => model.purposes.some((p) => p.children.length > 0),
@@ -36,13 +60,14 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
 
   const visiblePurposes = useMemo<AquilaPurpose[]>(() => {
     const q = searchQuery.trim().toLowerCase();
-    const hasFilter = Boolean(q || selectedActor);
+    const hasFilter = Boolean(q || selectedActor || selectedPersona);
 
     if (hasFilter) {
       const directMatches = new Set<string>();
       for (const p of model.purposes) {
         const actorMatch = !selectedActor || (p.actors ?? []).includes(selectedActor);
         if (!actorMatch) continue;
+        if (selectedPersona && !(p.useCases ?? []).some((uc) => (uc.personas ?? []).includes(selectedPersona))) continue;
 
         const purposeTextMatch =
           !q ||
@@ -69,9 +94,9 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
       return model.purposes.filter((p) => directMatches.has(p.id));
     }
     return model.purposes.filter((p) => !p.ancestors.some((anc) => collapsedIds.has(anc)));
-  }, [model.purposes, collapsedIds, searchQuery, selectedActor]);
+  }, [model.purposes, collapsedIds, searchQuery, selectedActor, selectedPersona]);
 
-  const isFiltering = Boolean(searchQuery.trim() || selectedActor);
+  const isFiltering = Boolean(searchQuery.trim() || selectedActor || selectedPersona);
 
   return (
     <div className="aq-doc-wrap">
@@ -175,6 +200,55 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
                   onClick={() => setSelectedActor(active ? '' : actor)}
                 >
                   {formatEntityTitle(actor)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {personas.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              flexWrap: 'wrap',
+              padding: '0 0 14px',
+              borderBottom: '1px solid var(--border)',
+              marginBottom: 14,
+            }}
+          >
+            <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginRight: 4 }}>
+              Persona:
+            </span>
+            <button
+              type="button"
+              className="aq-pill aq-pill-btn"
+              style={
+                selectedPersona === ''
+                  ? { borderColor: 'var(--accent-indigo)', color: 'var(--accent-indigo)', fontWeight: 700 }
+                  : undefined
+              }
+              onClick={() => setSelectedPersona('')}
+            >
+              All Personas
+            </button>
+            {personas.map((pe) => {
+              const active = selectedPersona === pe.persona;
+              return (
+                <button
+                  key={pe.persona}
+                  type="button"
+                  className="aq-pill aq-pill-btn"
+                  title={`${pe.summary}${pe.actor ? ` (actor: ${pe.actor})` : ''} — ${pe.resolvedUseCases.length} use case(s)`}
+                  style={
+                    active
+                      ? { borderColor: 'var(--accent-indigo)', color: 'var(--accent-indigo)', fontWeight: 700 }
+                      : undefined
+                  }
+                  onClick={() => setSelectedPersona(active ? '' : pe.persona)}
+                >
+                  👤 {pe.title}
                 </button>
               );
             })}
@@ -296,6 +370,18 @@ export const PurposesDashboard: React.FC<Props> = ({ model, onOpenPurpose }) => 
                                 {formatEntityTitle(act)}
                               </span>
                             ))}
+                            {(purposePersonas.get(item.id) ?? []).length > 0 && (
+                              <span
+                                className="aq-pill"
+                                style={{ fontSize: 10.5, color: 'var(--accent-indigo)' }}
+                                title={(purposePersonas.get(item.id) ?? [])
+                                  .map((s) => personaByslug.get(s)?.title ?? s)
+                                  .join(', ')}
+                              >
+                                👤 {(purposePersonas.get(item.id) ?? []).length}{' '}
+                                {(purposePersonas.get(item.id) ?? []).length === 1 ? 'persona' : 'personas'}
+                              </span>
+                            )}
                           </div>
                           {item.summary && (
                             <div

@@ -1,6 +1,6 @@
 ---
 slice: carrier_dispatch
-summary: "Active CTEO plan lock awaiting human review for carrier_dispatch."
+summary: "Active cteo plan lock awaiting human review for carrier_dispatch."
 parent: supply_orchestrator
 children: [customs_manifests]
 calls: []
@@ -14,4 +14,4 @@ policy:
 # Aquila Slice Plan: `carrier_dispatch`
 
 ## Domain & Intent
-Locked by CTEO pending human approval in `human-in-the-loop/`.
+Locked by `aquila-cteo` pending human approval in `agentic-development/queues/human/pending/2026-11-30-01-ocean-freight-routing.md`.

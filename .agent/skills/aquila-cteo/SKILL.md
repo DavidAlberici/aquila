@@ -1,47 +1,35 @@
 ---
 name: aquila-cteo
 description: >-
-  Reusable autonomous Aquila CTEO executor skill (`0.6.20261226`). Invoked on a
-  cron schedule to claim one runnable work order from `queue/` into `in-progress/`,
-  lock via `-plan.md` on `dev`, run `slice-agent` / `library-agent` builds and
-  host glue inside the isolated `<repo-cteo>` git worktree (maintaining valid
-  YAML frontmatter, `use_cases` / `purposes` links, unified `own_capabilities`
-  invariants, and mandatory H2 skeletons), and route results to `completed/`
-  or `human-in-the-loop/`.
+  Aquila Flow CTEO executor skill (`0.7.20261228`, `--layer box:<targets>` in
+  implementation mode). Consumes one `type: work-order` from
+  `agentic-development/queues/cteo/` per tick (claimed by `aquila-step.mjs`),
+  solely owns `-plan.md` creation and promotion, runs `slice-agent` /
+  `library-agent` builds, tests, migrations, and host glue inside the isolated
+  `<repo-cteo>` worktree, runs `aquila-command-center --lint` before promoting,
+  fast-forwards `dev`, optionally triggers `persona-qa`, and routes blocked work
+  to `queues/human/pending/` with explicit `audience` and `reason`.
 ---
 
-# Aquila CTEO — Autonomous Queue Executor (`aquila-cteo`)
+# Aquila CTEO — Autonomous Executor (`aquila-cteo`)
 
 ## Safety Laws
-1. Read `<repo>` (main repo on `dev`) and `<repo-cteo>` (isolated git worktree) from `aquila-rules.md` (`## 1. Project Stack Adapter`).
-2. Never switch branches or run `git add -A` in `<repo>`; perform all feature branches, code, tests, temporal SQL, migrations, and glue inside `<repo-cteo>`.
-3. Enforce the Blindfold: never read/edit internal slice or library code directly; delegate to `slice-agent` / `library-agent` (`Model: "flash"`).
+1. Read `worktree` (`<repo-cteo>`) and `branch` (`dev`) from `agentic-development/aquila-flow.md`; never switch branches or run `git add -A` inside the human's main `<repo>`.
+2. Execute ALL feature branches, code, tests, temporal SQL, migrations, and glue inside `<repo-cteo>` (single-threaded executor invariant).
+3. Stay inside `--layer box:<target_slices,target_libraries>` (implementation mode): the target boxes, migrations, and host glue from `aquila-rules.md`. Other boxes are reachable only via their public barrels. Delegate deep box work to `slice-agent` / `library-agent` subagents (`Model: "flash"`).
+4. You are headless: never read `aquila-user.local.md`.
 
-## State Machine (At Most 1 Work Order Per Tick)
-1. **Single-Worker Mutex:** If `agentic-development/development-queue/in-progress/` in `<repo>` contains any `.md` file, exit immediately (`"CTEO busy; skipping tick"`).
-2. **Pick Oldest Runnable Item:** Scan `queue/*.md` sorted ascending:
-   - Skip if `Depends On` is not yet in `completed/`.
-   - If `Resume Branch: none`, skip if any target slice/library in `<repo>` already has an active `*-plan.md` lock on `dev`.
-   - Pick the first runnable item `<file>.md` (or exit if none).
-3. **Claim & Lock on `dev`:**
-   - Move `queue/<file>.md` -> `in-progress/<file>.md` in `<repo>`.
-   - If `Resume Branch: none`, write target `-plan.md` files on `dev` in `<repo>` using the strict YAML frontmatter + mandatory H2 Markdown skeleton (no prose metadata bullets). Commit only those `.md` paths on `dev`.
-   - Read frontmatter `policy.preset` (default `fully-automated` if omitted) and `policy.instructions`. If any target box is `locked` or `plan-gated` without explicit approval in `## 4. Human Decisions / Approvals Log`, route to Step 6B (`[APPROVAL_NEEDED]`).
-4. **Checkout Feature Branch in `<repo-cteo>`:**
-   - Fresh: `git -C <repo-cteo> checkout -B feat/aquila-<id> dev`
-   - Resume: `git -C <repo-cteo> checkout <Resume-Branch>; git -C <repo-cteo> merge dev --no-edit`
-5. **Sequential Subagent Execution, Test-Remediation Loop & Glue in `<repo-cteo>`:**
-   - If the work order includes an atomic `aquila-purposes.md` update (e.g., graduating an existing Purpose to `use_cases:` alongside remapping capability frontmatter), apply the outcome-only `aquila-purposes.md` update on the feature branch in `<repo-cteo>` so it lands atomically with the promoted capabilities.
-   - Run `library-agent`s then `slice-agent`s sequentially bottom-up on `<repo-cteo>`:
-      1. Policy & non-breaking DB check (`policy.preset` + `policy.instructions`; any potentially breaking/destructive or legacy DB change halts with `AWAITING_HUMAN_APPROVAL` unless pre-approved).
-      2. Temporal UP + ROLLBACK `.sql` (or DB changes) applied to dev DB on feature branch (keeping official migrations untouched while iterating) -> commit.
-      3. Code + `@aquila-*` headers + strict `index.ts` -> commit.
-      4. Unit tests -> **loop back to code/temporal SQL until 100% green** -> commit.
-      5. Slice DB integration tests (mocking external emails/webhooks/APIs) -> **loop back to code until 100% green** -> commit.
-      6. Promote `-plan.md` to `.md` — verify valid YAML frontmatter (`summary` <= 300 chars, bare `snake_case` `parent`/`children`/`libraries`, family-only `calls` matching actual imports, `exports` matching `index.ts`, valid capability `use_cases` and/or `purposes` with `>= 1` link and zero direct `purposes` links to any Purpose whose effective `own_capabilities` is `false`, valid `db_prefix`, `policy`) and mandatory H2 headings (`## Domain & Intent`, `## Capabilities`, `## Database`, `## Non-Functional Requirements` on slices; `## Flow & Payloads`, `## Rules & Edge Cases`, `## Interface & Host Glue` on capabilities; `## Purpose`, `## Exposed API & Usage`, `## Non-Functional Requirements` on libraries) -> commit.
-      7. Roll back temporal `.sql` in dev DB, delete temporal `.sql`, create & run official migration + ORM pull, and **re-run all slice tests until 100% green** -> commit.
-   - Require structured subagent reports; message/re-invoke subagents (`Model: "flash"`) to remediate recoverable test/compile errors, routing to Step 6B (`human-in-the-loop/`) ONLY on `AWAITING_HUMAN_APPROVAL` gates or unresolvable blockers.
-   - Wire host `app/` glue in `<repo-cteo>`, verify compile (and Aquila `--lint` if configured), and commit.
+## Tick Procedure (the Mailman already claimed exactly one work order)
+1. **Plan Locks (sole owner):** if `resume_branch: none`, write each target's `-plan.md` on `dev` in `<repo>` (`aquila-slice-<name>-plan.md` / `aquila-library-<name>-plan.md`) with strict YAML frontmatter + mandatory H2 skeleton, and commit only those paths on `dev`.
+2. **Policy Gates:** read each target's `policy.preset` / `policy.instructions` (default `fully-automated`). Without the matching approval in `## 4. Human Decisions / Approvals Log` (or `human_signoff` for `locked`):
+   - `plan-gated` → keep the `-plan.md`, escalate (`reason: policy-plan-gated`, `audience: tech`).
+   - `migration-gated` schema change → escalate (`reason: policy-migration-gated`, `audience: tech`).
+   - destructive/legacy DB change → escalate (`reason: destructive-db-change`, `audience: tech`).
+   - `locked` → escalate (`reason: policy-locked`, `audience: any`).
+3. **Feature Branch in `<repo-cteo>`:** fresh `git -C <repo-cteo> checkout -B feat/aquila-<id> dev`; resume `git -C <repo-cteo> checkout <resume_branch> && git -C <repo-cteo> merge dev --no-edit`.
+4. **Build Loop (bottom-up: libraries, then slices):** temporal UP + ROLLBACK SQL → code + `@aquila-*` headers + strict `index.ts` → unit tests (loop until green) → slice DB integration tests (loop until green) → apply atomic `aquila-purposes.md` graduation if `purposes_graduation: true` → promote `-plan.md` → `.md` (valid frontmatter, `summary <= 300`, family-only `calls`, `exports` matching `index.ts`, valid `use_cases` / `purposes`, mandatory H2s) → replace temporal SQL with the official migration + ORM pull and re-run tests. Commit after each step.
+5. **Verify Before Merge:** wire host glue, then in `<repo-cteo>` run `node .agent/skills/aquila-read/scripts/layer-guard.mjs --verify-git --layer box:<targets> --implementation --since dev` and the configured `aquila-command-center --lint`; fix until both pass.
 6. **Route Outcome:**
-   - **6A (`completed/`):** In `<repo-cteo>`, merge `dev`, write brief `## 5. Execution Receipt`, move `in-progress/<file>.md` -> `completed/<file>.md`, commit, fast-forward `dev` in `<repo>` (`git -C <repo> merge --ff-only <branch>`), and park `<repo-cteo>` on `--detach dev`.
-   - **6B (`human-in-the-loop/`):** Roll back broken temporal SQL, commit safe WIP on `<branch>`, park `<repo-cteo>` on `--detach dev`, update `-plan.md` status on `dev`, record `Resume Branch` + `[APPROVAL_NEEDED]`/`[ERROR]` in `<file>.md`, move `in-progress/<file>.md` -> `human-in-the-loop/<file>.md` in `<repo>`, and commit those `.md` paths on `dev`.
+   - **Success:** write `## 5. Execution Receipt` in the claimed item, fast-forward `dev` (`git -C <repo> merge --ff-only feat/aquila-<id>`), park `<repo-cteo>` on `--detach dev`. If `persona-qa` is in your `can_message`, drop a `type: question` verification trigger into `queues/persona-qa/pending/` (`related_use_cases`, same `thread_id`, `turn + 1`).
+   - **Blocked:** roll back broken temporal SQL, commit safe WIP on the feature branch, park `<repo-cteo>`, then rewrite the claimed item's frontmatter as `to: human`, `type: hitl-escalation`, `audience` (`tech` for migrations/build failures, `product` or `any` for policy/business blocks), `reason`, `return_to: cteo`, `resume_branch: feat/aquila-<id>`, recording `[APPROVAL_NEEDED]` / `[ERROR]` in `## 4. Human Decisions / Approvals Log`.
+7. Stop. `aquila-step.mjs --finalize cteo` verifies `layer-guard.mjs` on `<repo>`, validates envelopes, moves the item to `queues/cteo/done/` (or `queues/human/pending/`), and commits.

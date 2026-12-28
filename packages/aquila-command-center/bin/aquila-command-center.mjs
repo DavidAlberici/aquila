@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aquila Command Center CLI (`0.6.20261226`)
+ * Aquila Command Center CLI (`0.7.20261228`)
  *
  * Modes:
  *   1. Update static React SPA HTML (auto-builds SPA template if missing or stale):
@@ -110,7 +110,7 @@ async function main() {
     if (asJson) {
       console.log(
         JSON.stringify(
-          { ok: model.meta.stats.errors === 0, ...model.meta.stats, diagnostics: model.diagnostics },
+          { ok: model.meta.stats.errors === 0, flowMode: model.meta.flowMode, ...model.meta.stats, diagnostics: model.diagnostics },
           null,
           2,
         ),
@@ -120,7 +120,12 @@ async function main() {
       console.log(`Aquila Lint (v${model.meta.aquilaVersion}): ${st.errors === 0 ? 'PASS' : 'FAIL'}`);
       console.log(`  Scanned:  ${model.meta.scannedRoot}`);
       console.log(
-        `  Entities: ${st.purposes} purposes | ${st.useCases} use cases | ${st.slices} slices | ${st.capabilities} capabilities | ${st.libraries} libraries | ${st.workOrders} work orders`,
+        `  Entities: ${st.purposes} purposes | ${st.useCases} use cases | ${st.personas} personas | ${st.slices} slices | ${st.capabilities} capabilities | ${st.libraries} libraries`,
+      );
+      console.log(
+        model.meta.flowMode === 'core-only'
+          ? '  Flow:     core-only (no agentic-development/ queues; Flow & Queues view hidden)'
+          : `  Flow:     ${model.flow.legacy ? 'legacy 0.6 queue (migration recommended)' : `preset ${model.flow.preset ?? 'unknown'}`} | ${model.flow.agents.length} agents | ${st.queueItems} queue items (${st.workOrders} work orders, ${st.humanPending} awaiting human)`,
       );
       console.log(`  Results:  ${st.errors} error(s), ${st.warnings} warning(s)`);
       for (const d of model.diagnostics) {
@@ -154,10 +159,14 @@ async function main() {
     .replace('<!--__AQUILA_TITLE__-->', () => pageTitle)
     .replace('/*__AQUILA_MODEL_JSON__*/', () => safeJson);
 
-  const resolvedOut = path.resolve(targetDir, outPath || 'aquila-map.html');
+  const resolvedOut = !outPath
+    ? path.resolve(targetDir, 'aquila-map.html')
+    : path.isAbsolute(outPath) || outPath.includes('/') || outPath.includes('\\')
+      ? path.resolve(process.cwd(), outPath)
+      : path.resolve(targetDir, outPath);
   fs.writeFileSync(resolvedOut, finalHtml, 'utf8');
   console.log(
-    `Aquila Command Center generated at ${resolvedOut} (${model.meta.stats.slices} slices, ${model.meta.stats.libraries} libraries, ${model.meta.stats.purposes} purposes, ${model.meta.stats.useCases} use cases, ${model.meta.stats.errors} lint errors).`,
+    `Aquila Command Center generated at ${resolvedOut} (${model.meta.stats.slices} slices, ${model.meta.stats.libraries} libraries, ${model.meta.stats.purposes} purposes, ${model.meta.stats.useCases} use cases, ${model.meta.stats.personas} personas, flow: ${model.meta.flowMode}, ${model.meta.stats.errors} lint errors).`,
   );
 }
 

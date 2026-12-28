@@ -1,6 +1,6 @@
 ---
 slice: forecast_models
-summary: "Active CTEO plan lock awaiting human review for forecast_models."
+summary: "Active cteo plan lock awaiting human review for forecast_models."
 parent: analytics_hub
 children: [feature_store]
 calls: []
@@ -14,4 +14,4 @@ policy:
 # Aquila Slice Plan: `forecast_models`
 
 ## Domain & Intent
-Locked by CTEO pending human approval in `human-in-the-loop/`.
+Locked by `aquila-cteo` pending human approval in `agentic-development/queues/human/pending/2026-11-30-02-prophet-forecast-engine.md`.

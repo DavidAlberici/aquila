@@ -1,6 +1,6 @@
 ---
 default_own_capabilities: false        # optional (default false); applies to any purpose with `children` or `use_cases`
-# actors: [buyer, seller, admin]       # optional; when declared, validates `use_cases[].actor` values
+# actors: [buyer, seller, admin]       # optional; when declared, validates `use_cases[].actor` and aquila-personas/*.md `actor` values
 purposes:
   - id: <parent-purpose-slug>          # required; globally unique kebab-case slug across ALL purposes and use_cases
     title: "<Human-Readable Purpose Title>"
@@ -19,7 +19,7 @@ purposes:
             title: "<Concrete User Story / Journey Title>"
             # actor: buyer             # optional; role/user type performing this use case
             summary: "<Up to 300 chars describing what the actor accomplishes across the app.>"
-            # acceptance:              # optional; plain-English verifiable outcomes (ideal for QA & black-box Personas)
+            # acceptance:              # optional; plain-English verifiable outcomes (ideal for QA & black-box aquila-personas/)
             #   - "<Verifiable user-visible precondition or outcome 1>"
             #   - "<Verifiable user-visible outcome 2>"
 ---
